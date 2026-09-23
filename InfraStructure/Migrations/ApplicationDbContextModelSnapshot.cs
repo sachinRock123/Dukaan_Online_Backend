@@ -651,15 +651,39 @@ namespace InfraStructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OrderId"));
 
+                    b.Property<string>("Currency")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
+
+                    b.Property<string>("DeliveryAddress")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsSuccess")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("PaymentId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RazorpayOrderId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("ShippingCost")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Tax")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Total")
                         .HasColumnType("decimal(18,2)");
@@ -1015,28 +1039,28 @@ namespace InfraStructure.Migrations
                         new
                         {
                             Id = 1,
-                            CreatedAt = new DateTime(2026, 9, 18, 11, 40, 43, 191, DateTimeKind.Utc).AddTicks(3898),
+                            CreatedAt = new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3727),
                             Name = "SuperAdministrator",
                             NormalizedName = "SUPERADMINISTRATOR"
                         },
                         new
                         {
                             Id = 2,
-                            CreatedAt = new DateTime(2026, 9, 18, 11, 40, 43, 191, DateTimeKind.Utc).AddTicks(3902),
+                            CreatedAt = new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3732),
                             Name = "Administrator",
                             NormalizedName = "ADMINISTRATOR"
                         },
                         new
                         {
                             Id = 3,
-                            CreatedAt = new DateTime(2026, 9, 18, 11, 40, 43, 191, DateTimeKind.Utc).AddTicks(3903),
+                            CreatedAt = new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3733),
                             Name = "Seller",
                             NormalizedName = "SELLER"
                         },
                         new
                         {
                             Id = 4,
-                            CreatedAt = new DateTime(2026, 9, 18, 11, 40, 43, 191, DateTimeKind.Utc).AddTicks(3903),
+                            CreatedAt = new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3733),
                             Name = "Visitor",
                             NormalizedName = "VISITOR"
                         });
