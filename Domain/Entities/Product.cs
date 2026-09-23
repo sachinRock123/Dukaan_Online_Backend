@@ -1,4 +1,4 @@
-﻿using Domain.Common;
+using Domain.Common;
 using Microsoft.AspNetCore.Identity;
 using System;
 using System.Collections.Generic;
@@ -71,7 +71,9 @@ namespace Domain.Entities
         public int ProductVariantId { get; set; }
         public int ProductId { get; set; }
         public int ColorId { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
         public decimal Price { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
         public decimal SalePrice { get; set; }
         public int Discount { get; set; }
         public int Inventory { get; set; }
@@ -160,9 +162,20 @@ namespace Domain.Entities
         public int OrderId { get; set; }
         public int CustomerId { get; set; }
         public DateTime OrderDate { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
         public decimal Total { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Subtotal { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal ShippingCost { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal Tax { get; set; }
         public string Status { get; set; }
-
+        public string? DeliveryAddress { get; set; }
+        public string? RazorpayOrderId { get; set; }
+        public string? PaymentId { get; set; }
+        public string? Currency { get; set; }
+        public bool IsSuccess { get; set; }
         public virtual Customer Customer { get; set; }
         public virtual ICollection<OrderItem> OrderItems { get; set; }
     }
@@ -173,6 +186,7 @@ namespace Domain.Entities
         public int OrderId { get; set; }
         public int ProductId { get; set; }
         public int Quantity { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
         public decimal Price { get; set; }
 
         public virtual Order Order { get; set; }
