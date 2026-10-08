@@ -1,4 +1,4 @@
-﻿//using Application.Features.Command.BrandCommand;
+//using Application.Features.Command.BrandCommand;
 //using Application.Features.Product.Command;
 //using Application.Features.Product.Queries;
 using Application.DTO;
@@ -25,13 +25,16 @@ namespace WebApi.Controllers.Product
             _mediator = mediator;
         }
         [HttpGet]
+        [HttpGet("GetProduct")]
         public async Task<IActionResult> GetProducts(
             [FromQuery] string? searchTerm,
             [FromQuery(Name = "search")] string? search,
-            CancellationToken cancellationToken)
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            CancellationToken cancellationToken = default)
         {
             var productSearchTerm = string.IsNullOrWhiteSpace(searchTerm) ? search : searchTerm;
-            return Ok(await _mediator.Send(new GetAllProductsQuery(productSearchTerm), cancellationToken));
+            return Ok(await _mediator.Send(new GetAllProductsQuery(productSearchTerm, pageNumber, pageSize), cancellationToken));
 
         }
         [HttpGet("GetAllAddProduct")]

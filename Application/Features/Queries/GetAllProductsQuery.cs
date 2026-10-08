@@ -1,4 +1,4 @@
-﻿using Application.DTO;
+using Application.DTO;
 using Application.Interfaces.IRepository;
 using AutoMapper;
 using Domain.Entities;
@@ -12,11 +12,20 @@ using static Application.DTO.Auth;
 
 namespace Application.Features.Queries
 {
-    public class GetAllProductsQuery(string? searchTerm = null) : IRequest<GenericResponse<IEnumerable<ProductDto>>>
+    public class GetAllProductsQuery : IRequest<GenericResponse<PagedResult<ProductDto>>>
     {
-        public string? SearchTerm { get; } = searchTerm;
+        public string? SearchTerm { get; }
+        public int PageNumber { get; }
+        public int PageSize { get; }
 
-        internal class GetAllProductsQueryHandler : IRequestHandler<GetAllProductsQuery, GenericResponse<IEnumerable<ProductDto>>>
+        public GetAllProductsQuery(string? searchTerm = null, int pageNumber = 1, int pageSize = 10)
+        {
+            SearchTerm = searchTerm;
+            PageNumber = pageNumber < 1 ? 1 : pageNumber;
+            PageSize = pageSize < 1 ? 10 : pageSize;
+        }
+
+        internal class GetAllProductsQueryHandler : IRequestHandler<GetAllProductsQuery, GenericResponse<PagedResult<ProductDto>>>
         {
             private readonly IUnitOfWork _unitOfWork;
             private readonly IMapper _mapper;
@@ -27,12 +36,11 @@ namespace Application.Features.Queries
                 _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
             }
 
-            public async Task<GenericResponse<IEnumerable<ProductDto>>> Handle(GetAllProductsQuery request, CancellationToken cancellationToken)
+            public async Task<GenericResponse<PagedResult<ProductDto>>> Handle(GetAllProductsQuery request, CancellationToken cancellationToken)
             {
                 var searchTerm = request.SearchTerm?.Trim();
-                var productData = string.IsNullOrWhiteSpace(searchTerm)
-                    ? await _unitOfWork.productRepository.GetAllWithVariantsAndSizesAsync(cancellationToken)
-                    : await _unitOfWork.productRepository.SearchWithVariantsAndSizesAsync(searchTerm, cancellationToken);
+                var (productData, totalCount) = await _unitOfWork.productRepository.GetPagedWithVariantsAndSizesAsync(
+                    searchTerm, request.PageNumber, request.PageSize, cancellationToken);
                 var sizeData = await _unitOfWork.sizeRepository.GetAllAsync(cancellationToken);
 
                 // Create a dictionary for quick lookup of sizes
@@ -60,11 +68,22 @@ namespace Application.Features.Queries
                     return product;
                 }).ToList();
 
-                var response = new GenericResponse<IEnumerable<ProductDto>>
+                var totalPages = (int)Math.Ceiling((double)totalCount / request.PageSize);
+
+                var pagedResult = new PagedResult<ProductDto>
+                {
+                    Items = productRecord,
+                    PageNumber = request.PageNumber,
+                    PageSize = request.PageSize,
+                    TotalCount = totalCount,
+                    TotalPages = totalPages
+                };
+
+                var response = new GenericResponse<PagedResult<ProductDto>>
                 {
                     Message = "Data fetched successfully",
                     Error = null,
-                    Content = productRecord,
+                    Content = pagedResult,
                     Success = true
                 };
 
