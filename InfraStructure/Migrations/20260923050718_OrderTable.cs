@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -62,34 +62,6 @@ namespace Presistance.Migrations
                 type: "decimal(18,2)",
                 nullable: false,
                 defaultValue: 0m);
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "CreatedAt",
-                value: new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3727));
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 2,
-                column: "CreatedAt",
-                value: new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3732));
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 3,
-                column: "CreatedAt",
-                value: new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3733));
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 4,
-                column: "CreatedAt",
-                value: new DateTime(2026, 9, 23, 5, 7, 18, 438, DateTimeKind.Utc).AddTicks(3733));
         }
 
         /// <inheritdoc />

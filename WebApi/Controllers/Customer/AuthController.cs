@@ -1,4 +1,4 @@
-﻿//using Application.Features.Command.BrandCommand;
+//using Application.Features.Command.BrandCommand;
 //using Application.Features.Product.Command;
 //using Application.Features.Product.Queries;
 using Application.DTO;
@@ -65,7 +65,7 @@ namespace WebApi.Controllers.Product
             return Ok(await _mediator.Send(new GetCustomerProfileQuery(customerId.Value), cancellationToken));
         }
 
-        [Authorize(Roles = "Visitor")]
+        [Authorize]
         [HttpPut("me")]
         public async Task<IActionResult> UpdateCurrentCustomer([FromBody] CustomerDto customerDto, CancellationToken cancellationToken)
         {

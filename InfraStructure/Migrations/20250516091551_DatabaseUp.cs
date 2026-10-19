@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -533,6 +533,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "AspNetRoles",
                 columns: new[] { "Id", "ConcurrencyStamp", "CreatedAt", "Description", "Name", "NormalizedName" },
+                columnTypes: new[] { "int", "nvarchar(max)", "datetime2", "nvarchar(max)", "nvarchar(256)", "nvarchar(256)" },
                 values: new object[,]
                 {
                     { 1, null, new DateTime(2025, 5, 16, 9, 15, 50, 579, DateTimeKind.Utc).AddTicks(6475), null, "SuperAdministrator", "SUPERADMINISTRATOR" },
@@ -544,6 +545,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "Category",
                 columns: new[] { "CategoryId", "Name" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Men's Clothing" },
@@ -567,6 +569,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "Color",
                 columns: new[] { "ColorId", "ColorName" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Red" },
@@ -590,6 +593,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "Fabric",
                 columns: new[] { "FabricId", "FabricName" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Cotton" },
@@ -608,6 +612,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "FabricCares",
                 columns: new[] { "FabricCareId", "CareInstructions" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Machine Wash" },
@@ -621,6 +626,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "Fits",
                 columns: new[] { "FitId", "FitName" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Slim Fit" },
@@ -632,6 +638,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "NeckTypes",
                 columns: new[] { "NeckTypeId", "NeckTypeName" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Round Neck" },
@@ -645,6 +652,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "Sizes",
                 columns: new[] { "SizeId", "SizeName" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "XS" },
@@ -658,6 +666,7 @@ namespace Presistance.Migrations
             migrationBuilder.InsertData(
                 table: "Sleeves",
                 columns: new[] { "SleeveId", "SleeveType" },
+                columnTypes: new[] { "int", "nvarchar(max)" },
                 values: new object[,]
                 {
                     { 1, "Short Sleeve" },

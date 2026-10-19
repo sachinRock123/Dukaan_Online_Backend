@@ -20,9 +20,10 @@ namespace Domain.Entities
         public virtual ICollection<CustomerAddress> CustomerAddresses { get; set; } = new List<CustomerAddress>();
     }
 
-    public class CustomerAddress
+    public class CustomerAddress : ITenantEntity
     {
         public int CustomerAddressId { get; set; }
+        public int TenantId { get; set; }
         public int CustomerId { get; set; }
         public required string FullName { get; set; }
         public required string Phone { get; set; }
@@ -41,9 +42,10 @@ namespace Domain.Entities
         public virtual Customer Customer { get; set; }
     }
 
-    public class Product
+    public class Product : ITenantEntity
     {
         public int ProductId { get; set; }
+        public int TenantId { get; set; }
         public string SKU { get; set; }
         public string Name { get; set; }
         public string Description { get; set; }
@@ -138,18 +140,20 @@ namespace Domain.Entities
     }
 
 
-    public class Category
+    public class Category : ITenantEntity
     {
         public int CategoryId { get; set; }
+        public int TenantId { get; set; }
         public string Name { get; set; }
 
         public virtual ICollection<Product> Products { get; set; }
     }
 
 
-    public class Brand
+    public class Brand : ITenantEntity
     {
         public int BrandId { get; set; }
+        public int TenantId { get; set; }
         public string Name { get; set; }
 
         public virtual ICollection<Product> Products { get; set; }
@@ -157,9 +161,10 @@ namespace Domain.Entities
 
 
 
-    public class Order
+    public class Order : ITenantEntity
     {
         public int OrderId { get; set; }
+        public int TenantId { get; set; }
         public int CustomerId { get; set; }
         public DateTime OrderDate { get; set; }
         [Column(TypeName = "decimal(18,2)")]
@@ -193,9 +198,10 @@ namespace Domain.Entities
         public virtual Product Product { get; set; }
     }
 
-    public class Cart
+    public class Cart : ITenantEntity
     {
         public int CartId { get; set; } 
+        public int TenantId { get; set; }
         public int CustomerId { get; set; }
         public int ProductId { get; set; }
         public int Quantity { get; set; }
@@ -204,9 +210,10 @@ namespace Domain.Entities
         public virtual Product Product { get; set; }
     }
 
-    public class Wishlist
+    public class Wishlist : ITenantEntity
     {
         public int WishlistId { get; set; }
+        public int TenantId { get; set; }
         public int CustomerId { get; set; }
         public int ProductId { get; set; }
 
@@ -214,9 +221,10 @@ namespace Domain.Entities
         public virtual Product Product { get; set; }
     }
 
-    public class Review
+    public class Review : ITenantEntity
     {
         public int ReviewId { get; set; }
+        public int TenantId { get; set; }
         public int CustomerId { get; set; }
         public int ProductId { get; set; }
         public int Rating { get; set; }

@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -20,6 +20,9 @@ namespace Application.Interfaces
         DbSet<Cart> Cart { get; set; }
         DbSet<Wishlist> Wishlist { get; set; }
         DbSet<Review> Review { get; set; }
+        DbSet<Tenant> Tenants { get; set; }
+        DbSet<TenantSettings> TenantSettings { get; set; }
+        DbSet<StoreRequest> StoreRequests { get; set; }
         Task<int> SaveChangesAsync(CancellationToken cancellationToken);
     }
 }

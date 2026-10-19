@@ -80,6 +80,8 @@ namespace WebApi
 
                 app.UseAuthentication(); // Must come before Authorization
 
+                app.UseMiddleware<TenantResolutionMiddleware>();
+
                 app.UseAuthorization();  // Required before endpoint execution
 
 
@@ -89,7 +91,7 @@ namespace WebApi
 
                 app.Run();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not HostAbortedException)
             {
                 Log.Fatal(ex, "Application start-up failed");
             }

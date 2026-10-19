@@ -1,4 +1,4 @@
-﻿using Application.DTO;
+using Application.DTO;
 using Application.Features.Command.GenericCommands;
 using Application.Interfaces;
 using Application.Interfaces.IRepository;
@@ -30,24 +30,29 @@ namespace Application.Features.Handlers.CartHandler
                         var existingProduct = existingCartItems
                             .FirstOrDefault(x => x.ProductId == cart.ProductId);
 
-                        if(existingProduct?.Quantity == 5)
-                            return new GenericResponse<CartDto> { Content = null, Error = "Exceeding quantity", Message = "Exceed quantity of same product", Success = false };
-
                         if (existingProduct != null)
                         {
+                            if (existingProduct.Quantity >= 5)
+                                return new GenericResponse<CartDto> { Content = mapper.Map<CartDto>(existingProduct), Error = "Exceeding quantity", Message = "Exceed quantity of same product (maximum 5 items).", Success = false };
+
                             // Update the tracked entity directly
-                            existingProduct.Quantity += cart.Quantity;
+                            existingProduct.Quantity = Math.Min(5, existingProduct.Quantity + (cart.Quantity > 0 ? cart.Quantity : 1));
 
                             await _unitOfWork.cartRepository.UpdateAsync(existingProduct);
+                            await _unitOfWork.cartRepository.SaveAsync(cancellationToken);
+
+                            return new GenericResponse<CartDto> { Content = mapper.Map<CartDto>(existingProduct), Error = null, Message = "Item added successfully", Success = true };
                         }
                         else
+                        {
+                            cart.Quantity = Math.Clamp(cart.Quantity > 0 ? cart.Quantity : 1, 1, 5);
                             await _unitOfWork.cartRepository.InsertAsync(cart);
+                            await _unitOfWork.cartRepository.SaveAsync(cancellationToken);
 
-                        await _unitOfWork.cartRepository.SaveAsync(cancellationToken);
-
-                        return new GenericResponse<CartDto> { Content = request.Entity, Error = "null", Message = "Item added successfully", Success = true };
+                            return new GenericResponse<CartDto> { Content = mapper.Map<CartDto>(cart), Error = null, Message = "Item added successfully", Success = true };
+                        }
                     }
-                    return new GenericResponse<CartDto> { Content = null, Error = "Error occured", Message = "Error Occured while saving the data", Success = false };
+                    return new GenericResponse<CartDto> { Content = null, Error = "Error occurred", Message = "Error occurred while saving the data", Success = false };
                 }
                 return new GenericResponse<CartDto> { Content = null, Error = "Enter valid data", Message = "Please enter the valid data", Success = false };
             }

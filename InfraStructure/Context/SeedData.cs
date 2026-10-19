@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 
 namespace InfraStructure.Context
 {
@@ -54,22 +54,22 @@ namespace InfraStructure.Context
 
         public static List<Category> GetCategories() => new List<Category>
     {
-        new Category { CategoryId = 1, Name = "Men's Clothing" },
-        new Category { CategoryId = 2, Name = "Women's Clothing" },
-        new Category { CategoryId = 3, Name = "Kids' Clothing" },
-        new Category { CategoryId = 4, Name = "Accessories" },
-        new Category { CategoryId = 5, Name = "Footwear" },
-        new Category { CategoryId = 6, Name = "Outerwear" },
-        new Category { CategoryId = 7, Name = "Activewear" },
-        new Category { CategoryId = 8, Name = "Swimwear" },
-        new Category { CategoryId = 9, Name = "Sleepwear" },
-        new Category { CategoryId = 10, Name = "Underwear" },
-        new Category { CategoryId = 11, Name = "Formal Wear" },
-        new Category { CategoryId = 12, Name = "Casual Wear" },
-        new Category { CategoryId = 13, Name = "Work Wear" },
-        new Category { CategoryId = 14, Name = "Ethnic Wear" },
-        new Category { CategoryId = 15, Name = "Sportswear" },
-        new Category { CategoryId = 16, Name = "Maternity Wear" }
+        new Category { CategoryId = 1, TenantId = 1, Name = "Men's Clothing" },
+        new Category { CategoryId = 2, TenantId = 1, Name = "Women's Clothing" },
+        new Category { CategoryId = 3, TenantId = 1, Name = "Kids' Clothing" },
+        new Category { CategoryId = 4, TenantId = 1, Name = "Accessories" },
+        new Category { CategoryId = 5, TenantId = 1, Name = "Footwear" },
+        new Category { CategoryId = 6, TenantId = 1, Name = "Outerwear" },
+        new Category { CategoryId = 7, TenantId = 1, Name = "Activewear" },
+        new Category { CategoryId = 8, TenantId = 1, Name = "Swimwear" },
+        new Category { CategoryId = 9, TenantId = 1, Name = "Sleepwear" },
+        new Category { CategoryId = 10, TenantId = 1, Name = "Underwear" },
+        new Category { CategoryId = 11, TenantId = 1, Name = "Formal Wear" },
+        new Category { CategoryId = 12, TenantId = 1, Name = "Casual Wear" },
+        new Category { CategoryId = 13, TenantId = 1, Name = "Work Wear" },
+        new Category { CategoryId = 14, TenantId = 1, Name = "Ethnic Wear" },
+        new Category { CategoryId = 15, TenantId = 1, Name = "Sportswear" },
+        new Category { CategoryId = 16, TenantId = 1, Name = "Maternity Wear" }
     };
 
         public static List<Fabric> GetFabrics() => new List<Fabric>

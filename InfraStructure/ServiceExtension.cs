@@ -1,4 +1,4 @@
-﻿using Application.Interfaces;
+using Application.Interfaces;
 using Application.Interfaces.IRepository;
 using Domain.Entities;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -25,7 +25,8 @@ namespace InfraStructure
                 configuration.GetConnectionString("Constr")
                 ));
 
-
+            services.AddScoped<IApplicationDbcontext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+            services.AddScoped<ITenantContext, InfraStructure.Services.TenantContext>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 

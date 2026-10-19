@@ -1,4 +1,4 @@
-﻿using Application.DTO;
+using Application.DTO;
 using Application.Features.Command.GenericCommands;
 using Application.Interfaces.IRepository;
 using Domain.Entities;
@@ -41,8 +41,8 @@ namespace Application.Features.Handlers.CartHandler
 
                     return new GenericResponse<List<CartDto>>
                     {
-                        Content = null,
-                        Error = "Not Found",
+                        Content = new List<CartDto>(),
+                        Error = null,
                         Message = $"No cart found with ID {request.Entity}",
                         Success = true
                     };
