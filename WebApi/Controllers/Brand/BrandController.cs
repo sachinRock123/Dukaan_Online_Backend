@@ -1,11 +1,10 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.DTO;
+using Application.Features.Brands.Commands;
 using Application.Features.Queries;
-using Domain.Entities;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using static Application.DTO.Auth;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace WebApi.Controllers.Brand
 {
@@ -18,20 +17,25 @@ namespace WebApi.Controllers.Brand
         {
             return Ok(await _mediator.Send(new GetAllBrandsQuery(), cancellationToken));
         }
+
         [HttpPost]
-        public async Task<IActionResult> CreateBrand([FromBody] GenericCreateCommand<BrandDto, GenericResponse<BrandDto>> brandRequest, CancellationToken cancellationToken)
+        public async Task<IActionResult> CreateBrand([FromBody] BrandDto brandRequest, CancellationToken cancellationToken)
         {
-            return Ok(await _mediator.Send(brandRequest, cancellationToken));
+            return Ok(await _mediator.Send(new CreateBrandCommand(brandRequest), cancellationToken));
         }
+
         [HttpPut]
-        public async Task<IActionResult> UpdateBrand(GenericUpdateCommand<BrandDto, GenericResponse<string>> updateBrandRequest, CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdateBrand([FromBody] BrandDto updateBrandRequest, CancellationToken cancellationToken)
         {
-            return Ok(await _mediator.Send(updateBrandRequest, cancellationToken));
+            return Ok(await _mediator.Send(new UpdateBrandCommand(updateBrandRequest), cancellationToken));
         }
+
         [HttpDelete("{BrandId}")]
-        public async Task<IActionResult> DeleteBrand(GenericDeleteCommand<BrandDto, GenericResponse<string>> BrandId, CancellationToken cancellationToken)
+        [HttpDelete]
+        public async Task<IActionResult> DeleteBrand([FromRoute] int? BrandId, [FromQuery] int? id, [FromBody] BrandDto? brandDto, CancellationToken cancellationToken)
         {
-            return Ok(await _mediator.Send(BrandId, cancellationToken));
+            var targetId = BrandId ?? id ?? brandDto?.BrandId ?? 0;
+            return Ok(await _mediator.Send(new DeleteBrandCommand(targetId), cancellationToken));
         }
     }
 }

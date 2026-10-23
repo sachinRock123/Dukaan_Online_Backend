@@ -3,9 +3,9 @@ using Application.Interfaces.IRepository;
 using AutoMapper;
 using Domain.Entities;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
-using System.Linq; // Ensure this namespace is included for Any() extension method
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using static Application.DTO.Auth;
@@ -41,32 +41,8 @@ namespace Application.Features.Queries
                 var searchTerm = request.SearchTerm?.Trim();
                 var (productData, totalCount) = await _unitOfWork.productRepository.GetPagedWithVariantsAndSizesAsync(
                     searchTerm, request.PageNumber, request.PageSize, cancellationToken);
-                var sizeData = await _unitOfWork.sizeRepository.GetAllAsync(cancellationToken);
 
-                // Create a dictionary for quick lookup of sizes
-                var sizeDictionary = sizeData.ToDictionary(s => s.SizeId, s => s.SizeName);
-
-                // Ensure data is mapped properly
                 var productRecord = _mapper.Map<IEnumerable<ProductDto>>(productData) ?? Enumerable.Empty<ProductDto>();
-
-                //Use LINQ to map size
-                productRecord = productRecord.Select(product =>
-                {
-                    product.ProductVariants = product.ProductVariants.Select(variant =>
-                    {
-                        variant.ProductVariantSizes = variant.ProductVariantSizes.Select(variantSize =>
-                        {
-                            variantSize.Size = new SizeDto
-                            {
-                                SizeId = variantSize.SizeId,
-                                SizeName = sizeDictionary.TryGetValue(variantSize.SizeId, out var sizeName) ? sizeName : ""
-                            };
-                            return variantSize;
-                        }).ToList();
-                        return variant;
-                    }).ToList();
-                    return product;
-                }).ToList();
 
                 var totalPages = (int)Math.Ceiling((double)totalCount / request.PageSize);
 
@@ -79,15 +55,13 @@ namespace Application.Features.Queries
                     TotalPages = totalPages
                 };
 
-                var response = new GenericResponse<PagedResult<ProductDto>>
+                return new GenericResponse<PagedResult<ProductDto>>
                 {
                     Message = "Data fetched successfully",
                     Error = null,
                     Content = pagedResult,
                     Success = true
                 };
-
-                return response;
             }
         }
     }

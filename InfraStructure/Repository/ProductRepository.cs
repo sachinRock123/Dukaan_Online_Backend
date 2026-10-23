@@ -21,6 +21,7 @@ namespace InfraStructure.Repository
                 .AsNoTracking()
                 .Include(p => p.ProductVariants)
                     .ThenInclude(v => v.ProductVariantSizes)
+                        .ThenInclude(pvs => pvs.Size)
                 .OrderByDescending(p => p.ListedOn)
                 .ToListAsync(cancellationToken);
         }
@@ -50,6 +51,7 @@ namespace InfraStructure.Repository
                             EF.Functions.Like(size.SizeName, searchPattern, @"\"))))
                 .Include(product => product.ProductVariants)
                     .ThenInclude(variant => variant.ProductVariantSizes)
+                        .ThenInclude(pvs => pvs.Size)
                 .OrderByDescending(product => product.ListedOn)
                 .ToListAsync(cancellationToken);
         }
@@ -86,6 +88,7 @@ namespace InfraStructure.Repository
             var items = await query
                 .Include(product => product.ProductVariants)
                     .ThenInclude(variant => variant.ProductVariantSizes)
+                        .ThenInclude(pvs => pvs.Size)
                 .OrderByDescending(product => product.ListedOn)
                 .ThenByDescending(product => product.ProductId)
                 .Skip((pageNumber - 1) * pageSize)

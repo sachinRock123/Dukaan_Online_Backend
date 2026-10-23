@@ -1,5 +1,4 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.Features.Products.Commands;
 using Application.Interfaces.IRepository;
 using MediatR;
 using System;
@@ -9,26 +8,26 @@ using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.ProductHandler
 {
-    public class DeleteProductHandler(IUnitOfWork unitOfWork) : IRequestHandler<GenericDeleteCommand<ProductDto, GenericResponse<string>>, GenericResponse<string>>
+    public class DeleteProductHandler(IUnitOfWork unitOfWork) : IRequestHandler<DeleteProductCommand, GenericResponse<string>>
     {
         private readonly IUnitOfWork _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
 
-        public async Task<GenericResponse<string>> Handle(GenericDeleteCommand<ProductDto, GenericResponse<string>> request, CancellationToken cancellationToken)
+        public async Task<GenericResponse<string>> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
         {
-            if (request?.Entity == null)
+            if (request == null || request.ProductId <= 0)
             {
                 return CreateErrorResponse("Please enter valid data", "Enter valid data");
             }
 
             try
             {
-                var product = await _unitOfWork.productRepository.GetByIdAsync(request.Entity.ProductId, cancellationToken);
+                var product = await _unitOfWork.productRepository.GetByIdAsync(request.ProductId, cancellationToken);
                 if (product == null)
                 {
-                    return CreateErrorResponse($"No record found with the given Product Id {request.Entity.ProductId}", null);
+                    return CreateErrorResponse($"No record found with the given Product Id {request.ProductId}", null);
                 }
 
-                await _unitOfWork.productRepository.DeleteAsync(request.Entity.ProductId, cancellationToken);
+                await _unitOfWork.productRepository.DeleteAsync(request.ProductId, cancellationToken);
                 await _unitOfWork.productRepository.SaveAsync(cancellationToken);
 
                 return new GenericResponse<string>
@@ -43,7 +42,7 @@ namespace Application.Features.Handlers.ProductHandler
             }
         }
 
-        private GenericResponse<string> CreateErrorResponse(string message, string error)
+        private static GenericResponse<string> CreateErrorResponse(string message, string? error)
         {
             return new GenericResponse<string>
             {

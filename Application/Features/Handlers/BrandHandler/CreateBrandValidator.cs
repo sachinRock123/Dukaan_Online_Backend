@@ -1,19 +1,34 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.Features.Brands.Commands;
 using FluentValidation;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Features.Handlers.BrandHandler
 {
-    public class CreateCategoryCommandValidator : AbstractValidator<GenericCreateCommand<BrandDto, BrandDto>>
+    public class CreateBrandCommandValidator : AbstractValidator<CreateBrandCommand>
     {
-        public CreateCategoryCommandValidator()
+        public CreateBrandCommandValidator()
         {
-            RuleFor(x => x.Entity.Name).NotEmpty().NotNull().WithMessage("{PropertyName} is required.");
+            RuleFor(x => x.Brand)
+                .NotNull().WithMessage("Brand data cannot be null.");
+
+            RuleFor(x => x.Brand.Name)
+                .NotEmpty().WithMessage("Brand name is required.")
+                .MaximumLength(100).WithMessage("Brand name must not exceed 100 characters.");
+        }
+    }
+
+    public class UpdateBrandCommandValidator : AbstractValidator<UpdateBrandCommand>
+    {
+        public UpdateBrandCommandValidator()
+        {
+            RuleFor(x => x.Brand)
+                .NotNull().WithMessage("Brand data cannot be null.");
+
+            RuleFor(x => x.Brand.BrandId)
+                .GreaterThan(0).WithMessage("Valid BrandId is required.");
+
+            RuleFor(x => x.Brand.Name)
+                .NotEmpty().WithMessage("Brand name is required.")
+                .MaximumLength(100).WithMessage("Brand name must not exceed 100 characters.");
         }
     }
 }

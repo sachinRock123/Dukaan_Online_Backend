@@ -1,4 +1,4 @@
-using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace Domain.Entities
@@ -13,9 +13,16 @@ namespace Domain.Entities
         public TenantStatus Status { get; set; } = TenantStatus.Active;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
+        public DateTime? ActivatedAt { get; set; }
+        public DateTime? SuspendedAt { get; set; }
+        public string? SuspensionReason { get; set; }
+        public int? SourceApplicationId { get; set; }
 
         public virtual TenantSettings? Settings { get; set; }
         public virtual Customer? OwnerCustomer { get; set; }
+        public virtual StoreRequest? SourceApplication { get; set; }
+        public virtual ICollection<TenantUserMembership> Memberships { get; set; } = new List<TenantUserMembership>();
+        public virtual ICollection<TenantAuditLog> AuditLogs { get; set; } = new List<TenantAuditLog>();
     }
 
     public enum TenantStatus

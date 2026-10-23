@@ -4,9 +4,6 @@ using Domain.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,6 +26,8 @@ namespace InfraStructure.Context
         public DbSet<Tenant> Tenants { get; set; }
         public DbSet<TenantSettings> TenantSettings { get; set; }
         public DbSet<StoreRequest> StoreRequests { get; set; }
+        public DbSet<TenantUserMembership> TenantUserMemberships { get; set; }
+        public DbSet<TenantAuditLog> TenantAuditLogs { get; set; }
 
         public DbSet<Product> Product { get; set; }
         public DbSet<ProductVariant> ProductVariants { get; set; }
@@ -42,6 +41,9 @@ namespace InfraStructure.Context
         public DbSet<Cart> Cart { get; set; }
         public DbSet<Wishlist> Wishlist { get; set; }
         public DbSet<Review> Review { get; set; }
+        public DbSet<Coupon> Coupons { get; set; }
+        public DbSet<ReturnRequest> ReturnRequests { get; set; }
+        public DbSet<ReturnRequestItem> ReturnRequestItems { get; set; }
         public DbSet<Size> Sizes { get; set; }
         public DbSet<Fit> Fits { get; set; }
         public DbSet<Sleeve> Sleeves { get; set; }
@@ -61,6 +63,11 @@ namespace InfraStructure.Context
             return await base.SaveChangesAsync(cancellationToken);
         }
 
+        public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+        {
+            return await Database.BeginTransactionAsync(cancellationToken);
+        }
+
         private void ApplyTenantRules()
         {
             var currentTenantId = CurrentTenantId;
@@ -69,9 +76,23 @@ namespace InfraStructure.Context
             {
                 if (entry.State == EntityState.Added)
                 {
-                    if (entry.Entity.TenantId == 0 || (entry.Entity.TenantId == 1 && currentTenantId != 1))
+                    if (entry.Entity.TenantId == 0)
                     {
                         entry.Entity.TenantId = currentTenantId;
+                    }
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    if (entry.Entity.TenantId == 0)
+                    {
+                        if (currentTenantId > 0)
+                        {
+                            entry.Entity.TenantId = currentTenantId;
+                        }
+                        else
+                        {
+                            entry.Property(nameof(ITenantEntity.TenantId)).IsModified = false;
+                        }
                     }
                 }
             }
@@ -81,72 +102,18 @@ namespace InfraStructure.Context
         {
             base.OnModelCreating(modelBuilder);
 
-            // Tenant configuration
-            modelBuilder.Entity<Tenant>()
-                .HasKey(t => t.TenantId);
-
-            modelBuilder.Entity<Tenant>()
-                .HasIndex(t => t.Slug)
-                .IsUnique();
-
-            modelBuilder.Entity<Tenant>()
-                .HasIndex(t => t.CustomDomain);
-
-            modelBuilder.Entity<TenantSettings>()
-                .HasKey(ts => ts.TenantSettingsId);
-
-            modelBuilder.Entity<TenantSettings>()
-                .HasOne(ts => ts.Tenant)
-                .WithOne(t => t.Settings)
-                .HasForeignKey<TenantSettings>(ts => ts.TenantId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<TenantSettings>()
-                .Property(ts => ts.DefaultShippingFee)
-                .HasColumnType("decimal(18,2)");
-
-            modelBuilder.Entity<TenantSettings>()
-                .Property(ts => ts.FreeShippingThreshold)
-                .HasColumnType("decimal(18,2)");
-
-            modelBuilder.Entity<TenantSettings>()
-                .Property(ts => ts.TaxPercentage)
-                .HasColumnType("decimal(5,2)");
-
-            modelBuilder.Entity<StoreRequest>()
-                .HasKey(sr => sr.StoreRequestId);
-
-            modelBuilder.Entity<Product>()
-                .HasKey(p => p.ProductId);
-
-            modelBuilder.Entity<ProductVariant>()
-                .HasKey(pv => pv.ProductVariantId);
-
-            modelBuilder.Entity<Fabric>()
-                .HasKey(f => f.FabricId);
-
-            modelBuilder.Entity<ProductVariantSize>()
-                .HasKey(pvs => new { pvs.ProductVariantId, pvs.SizeId });
-
-            modelBuilder.Entity<ProductVariantSize>()
-                .HasOne(pvs => pvs.ProductVariant)
-                .WithMany(pv => pv.ProductVariantSizes)
-                .HasForeignKey(pvs => pvs.ProductVariantId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<CustomerAddress>()
-                .HasKey(address => address.CustomerAddressId);
-
-            modelBuilder.Entity<CustomerAddress>()
-                .HasOne(address => address.Customer)
-                .WithMany(customer => customer.CustomerAddresses)
-                .HasForeignKey(address => address.CustomerId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<CustomerAddress>()
-                .HasIndex(address => new { address.CustomerId, address.IsDefault });
+            // Automatically apply all IEntityTypeConfiguration<T> classes in assembly
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
 
             // Global Multi-Tenancy Query Filters
+            ConfigureMultiTenancyFilters(modelBuilder);
+
+            // Seed Initial Static Data & Default Tenant
+            SeedInitialData(modelBuilder);
+        }
+
+        private void ConfigureMultiTenancyFilters(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<Product>()
                 .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
@@ -177,9 +144,15 @@ namespace InfraStructure.Context
             modelBuilder.Entity<Review>()
                 .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
-            // Seed Roles
-            modelBuilder.ApplyConfiguration(new RoleConfiguration());
+            modelBuilder.Entity<Coupon>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
+            modelBuilder.Entity<ReturnRequest>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+        }
+
+        private static void SeedInitialData(ModelBuilder modelBuilder)
+        {
             // Seed Initial Default Tenant
             modelBuilder.Entity<Tenant>().HasData(new Tenant
             {

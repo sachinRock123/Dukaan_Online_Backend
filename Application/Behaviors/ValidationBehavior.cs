@@ -1,27 +1,37 @@
-﻿using FluentValidation;
+using Application.Exceptions;
+using FluentValidation;
 using MediatR;
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Application.Behaviors
 {
-    internal class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators) : IPipelineBehavior<TRequest, TResponse> where TRequest : IRequest<TResponse>
+    public class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators) 
+        : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
     {
         public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
         {
             if (validators.Any())
             {
                 var validationContext = new ValidationContext<TRequest>(request);
-                var result = await Task.WhenAll(validators.Select(x => x.ValidateAsync(validationContext, cancellationToken)));
-                var failers = result.SelectMany(x => x.Errors).Where(f => f != null).ToList();
-                if (failers.Count > 0)
-                    throw new ValidationException(failers);
+                var validationResults = await Task.WhenAll(
+                    validators.Select(v => v.ValidateAsync(validationContext, cancellationToken))
+                );
+
+                var failures = validationResults
+                    .SelectMany(r => r.Errors)
+                    .Where(f => f != null)
+                    .ToList();
+
+                if (failures.Count > 0)
+                {
+                    throw new Application.Exceptions.ValidationException(failures);
+                }
             }
-            var response = await next();
-            return response;
+
+            return await next();
         }
     }
 }

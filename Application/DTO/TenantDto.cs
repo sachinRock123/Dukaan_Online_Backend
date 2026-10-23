@@ -12,6 +12,10 @@ namespace Application.DTO
         public int? OwnerCustomerId { get; set; }
         public TenantStatus Status { get; set; }
         public DateTime CreatedAt { get; set; }
+        public DateTime? ActivatedAt { get; set; }
+        public DateTime? SuspendedAt { get; set; }
+        public string? SuspensionReason { get; set; }
+        public int? SourceApplicationId { get; set; }
         public TenantSettingsDto? Settings { get; set; }
     }
 

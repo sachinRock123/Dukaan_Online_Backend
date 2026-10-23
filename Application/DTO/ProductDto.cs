@@ -1,4 +1,4 @@
-﻿
+
 using Domain.Entities;
 using Microsoft.AspNetCore.Http;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -23,6 +23,7 @@ namespace Application.DTO
         public bool Reversible { get; set; }
         public int NeckTypeId { get; set; }
         public int FabricCareId { get; set; }
+        public int TenantId { get; set; }
         public ICollection<ProductVariantDto> ProductVariants { get; set; }
     }
 

@@ -1,82 +1,77 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
-using Application.Features.Service;
+using Application.Common.Interfaces;
+using Application.DTO;
+using Application.Features.Products.Commands;
 using Application.Interfaces.IRepository;
 using AutoMapper;
 using Domain.Entities;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using static Application.DTO.Auth;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace Application.Features.Handlers.ProductHandler
 {
-    internal class CreateProductHandler : IRequestHandler<GenericCreateCommand<ProductDto, GenericResponse<ProductDto>>, GenericResponse<ProductDto>>
+    public class CreateProductHandler : IRequestHandler<CreateProductCommand, GenericResponse<ProductDto>>
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
-        private readonly CloudinaryService _cloudinaryService;
+        private readonly IImageStorageService _imageStorageService;
 
-        public CreateProductHandler(IUnitOfWork unitOfWork, IMapper mapper, CloudinaryService cloudinaryService)
+        public CreateProductHandler(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService)
         {
             _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
             _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
-            _cloudinaryService = cloudinaryService;
+            _imageStorageService = imageStorageService ?? throw new ArgumentNullException(nameof(imageStorageService));
         }
 
-        public async Task<GenericResponse<ProductDto>> Handle(GenericCreateCommand<ProductDto, GenericResponse<ProductDto>> request, CancellationToken cancellationToken)
+        public async Task<GenericResponse<ProductDto>> Handle(CreateProductCommand request, CancellationToken cancellationToken)
         {
             try
             {
-                if (request?.Entity == null) throw new ArgumentNullException(nameof(request.Entity), "Product data cannot be null.");
+                if (request?.Product == null)
+                    throw new ArgumentNullException(nameof(request.Product), "Product data cannot be null.");
 
                 // Map the ProductDto to Product entity
-                Product product = _mapper.Map<Product>(request.Entity);
+                Product product = _mapper.Map<Product>(request.Product);
 
                 // Process images for each product variant
-                foreach (var variant in product.ProductVariants)
+                if (product.ProductVariants != null)
                 {
-                    if (variant.Image != null && variant.Image.Count > 0)
+                    foreach (var variant in product.ProductVariants)
                     {
-                        var uploadedImageUrls = new List<string>();
-
-                        foreach (var image in variant.Image) // Assuming Image is List<byte[]>
+                        if (variant.Image != null && variant.Image.Count > 0)
                         {
-                            if (!string.IsNullOrWhiteSpace(image))
+                            var uploadedImageUrls = new List<string>();
+
+                            foreach (var image in variant.Image)
                             {
-                                if (!image.StartsWith("http"))
+                                if (!string.IsNullOrWhiteSpace(image))
                                 {
-                                    string fileName = $"{Guid.NewGuid()}.jpg"; // Generate a unique file name
-                                    byte[] imageByteArray = Convert.FromBase64String(image);
-                                    var imageUrl = await _cloudinaryService.UploadImageAsync(imageByteArray, fileName);
-                                    if (imageUrl == null)
+                                    if (!image.StartsWith("http"))
                                     {
-                                        throw new InvalidOperationException("Error while processing the image.");
+                                        string fileName = $"{Guid.NewGuid()}.jpg";
+                                        byte[] imageByteArray = Convert.FromBase64String(image);
+                                        var imageUrl = await _imageStorageService.UploadImageAsync(imageByteArray, fileName, cancellationToken);
+                                        if (imageUrl == null)
+                                        {
+                                            throw new InvalidOperationException("Error while processing the image.");
+                                        }
+                                        uploadedImageUrls.Add(imageUrl);
                                     }
-                                    uploadedImageUrls.Add(imageUrl);
-                                }
-                                else
-                                {
-                                    uploadedImageUrls.Add(image);
+                                    else
+                                    {
+                                        uploadedImageUrls.Add(image);
+                                    }
                                 }
                             }
-                        }
 
-                        // Update the Image property with Cloudinary URLs
-                        variant.Image = uploadedImageUrls; // Update your model to store image URLs instead of byte[]
+                            variant.Image = uploadedImageUrls;
+                        }
                     }
                 }
-
-                // Validate Product if needed
-                if (product == null)
-                    throw new InvalidOperationException("Mapping to Product entity failed.");
 
                 // Save Product
                 await _unitOfWork.productRepository.InsertAsync(product);
@@ -93,18 +88,14 @@ namespace Application.Features.Handlers.ProductHandler
             }
             catch (Exception ex)
             {
-                return CreateErrorResponse("An error occurred while processing your request.", ex.Message);
+                return new GenericResponse<ProductDto>
+                {
+                    Content = null,
+                    Error = ex.Message,
+                    Message = "An error occurred while processing your request.",
+                    Success = false
+                };
             }
-        }
-        private GenericResponse<ProductDto> CreateErrorResponse(string message, string error)
-        {
-            return new GenericResponse<ProductDto>
-            {
-                Content = null,
-                Error = error,
-                Message = message,
-                Success = false
-            };
         }
     }
 }
