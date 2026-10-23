@@ -1,4 +1,4 @@
-﻿using Application.DTO;
+using Application.DTO;
 using Application.Features.Handlers.AuthHandler;
 using Domain.Entities;
 using Microsoft.AspNetCore.Identity;
@@ -24,5 +24,11 @@ namespace Application.Interfaces.IRepository
         Task<GenericResponse<string>> ResetPasswordAsync(int userId, string encodedToken, string newPassword);
         Task<GenericResponse<string>> ConfirmOtpAsync(ConfirmEmailCommand request, CancellationToken cancellationToken);
 
+        Task<GenericResponse<StoreLoginResponseDto>> StoreLoginAsync(string storeSlug, StoreLoginRequestDto request, CancellationToken cancellationToken = default);
+        Task<GenericResponse<StoreLoginResponseDto>> StoreRegisterAsync(string storeSlug, StoreRegisterRequestDto request, CancellationToken cancellationToken = default);
+        Task<GenericResponse<StoreLoginResponseDto>> GetStoreMeAsync(string storeSlug, int userId, CancellationToken cancellationToken = default);
+
+        Task<GenericResponse<SuperAdminLoginResponseDto>> SuperAdminLoginAsync(AdminLoginRequestDto request, CancellationToken cancellationToken = default);
+        Task<GenericResponse<StoreAdminLoginResponseDto>> StoreAdminLoginAsync(StoreAdminLoginRequestDto request, CancellationToken cancellationToken = default);
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -31,34 +31,6 @@ namespace Presistance.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "CreatedAt",
-                value: new DateTime(2025, 5, 16, 10, 45, 16, 447, DateTimeKind.Utc).AddTicks(7223));
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 2,
-                column: "CreatedAt",
-                value: new DateTime(2025, 5, 16, 10, 45, 16, 447, DateTimeKind.Utc).AddTicks(7226));
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 3,
-                column: "CreatedAt",
-                value: new DateTime(2025, 5, 16, 10, 45, 16, 447, DateTimeKind.Utc).AddTicks(7227));
-
-            migrationBuilder.UpdateData(
-                table: "AspNetRoles",
-                keyColumn: "Id",
-                keyValue: 4,
-                column: "CreatedAt",
-                value: new DateTime(2025, 5, 16, 10, 45, 16, 447, DateTimeKind.Utc).AddTicks(7227));
 
             migrationBuilder.CreateIndex(
                 name: "IX_EmailOtps_UserId",

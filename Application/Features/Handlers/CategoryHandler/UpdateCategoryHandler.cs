@@ -1,31 +1,35 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.DTO;
+using Application.Features.Categories.Commands;
 using Application.Interfaces.IRepository;
-using AutoMapper; // Ensure this matches your actual namespace
+using AutoMapper;
 using MediatR;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.CategoryHandler
 {
-    internal class UpdateCategoryHandler(IUnitOfWork unitOfWork, IMapper mapper) : IRequestHandler<GenericUpdateCommand<CategoryDto, GenericResponse<string>>, GenericResponse<string>>
+    public class UpdateCategoryHandler(IUnitOfWork unitOfWork, IMapper mapper) 
+        : IRequestHandler<UpdateCategoryCommand, GenericResponse<string>>
     {
         private readonly IUnitOfWork _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         private readonly IMapper _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
 
-        public async Task<GenericResponse<string>> Handle(GenericUpdateCommand<CategoryDto, GenericResponse<string>> request, CancellationToken cancellationToken)
+        public async Task<GenericResponse<string>> Handle(UpdateCategoryCommand request, CancellationToken cancellationToken)
         {
-            if (request?.Entity == null)
+            if (request?.Category == null || request.Category.CategoryId <= 0)
             {
                 return CreateErrorResponse("Please enter valid data", "Enter valid data");
             }
 
-            var category = await _unitOfWork.categoryRepository.GetByIdAsync(request.Entity.CategoryId, cancellationToken);
+            var category = await _unitOfWork.categoryRepository.GetByIdAsync(request.Category.CategoryId, cancellationToken);
             if (category == null)
             {
-                return CreateErrorResponse($"No record found with the given Category Id {request.Entity.CategoryId}", "Error while finding the record");
+                return CreateErrorResponse($"No record found with the given Category Id {request.Category.CategoryId}", "Error while finding the record");
             }
 
-            _mapper.Map(request.Entity, category);
+            _mapper.Map(request.Category, category);
             await _unitOfWork.categoryRepository.UpdateAsync(category);
             await _unitOfWork.categoryRepository.SaveAsync(cancellationToken);
 
@@ -37,7 +41,7 @@ namespace Application.Features.Handlers.CategoryHandler
             };
         }
 
-        private GenericResponse<string> CreateErrorResponse(string message, string error)
+        private static GenericResponse<string> CreateErrorResponse(string message, string error)
         {
             return new GenericResponse<string>
             {

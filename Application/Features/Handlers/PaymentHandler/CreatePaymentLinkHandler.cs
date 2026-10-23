@@ -1,11 +1,10 @@
-﻿using Application.DTO;
+using Application.DTO;
 using Application.DTO.Payment;
 using Application.Features.Command.GenericCommands;
 using Application.Interfaces;
 using AutoMapper;
 using Domain.Entities;
 using MediatR;
-using Razorpay.Api;
 using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.PaymentHandler

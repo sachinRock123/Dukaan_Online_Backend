@@ -1,51 +1,59 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.Features.Categories.Commands;
 using Application.Interfaces.IRepository;
 using MediatR;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.CategoryHandler
 {
-    public class DeleteCategoryHandler(IUnitOfWork _unitOfWork) : IRequestHandler<GenericDeleteCommand<CategoryDto, GenericResponse<string>>, GenericResponse<string>>
+    public class DeleteCategoryHandler(IUnitOfWork unitOfWork) 
+        : IRequestHandler<DeleteCategoryCommand, GenericResponse<string>>
     {
-        public async Task<GenericResponse<string>> Handle(GenericDeleteCommand<CategoryDto, GenericResponse<string>> request, CancellationToken cancellationToken)
+        private readonly IUnitOfWork _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+
+        public async Task<GenericResponse<string>> Handle(DeleteCategoryCommand request, CancellationToken cancellationToken)
         {
+            if (request == null || request.CategoryId <= 0)
+            {
+                return CreateErrorResponse("Please enter valid data", "Enter valid data");
+            }
+
             try
             {
-                if(request?.Entity != null)
+                var category = await _unitOfWork.categoryRepository.GetByIdAsync(request.CategoryId, cancellationToken);
+                if (category == null)
                 {
-                    var findCategoryById = await _unitOfWork.categoryRepository.GetByIdAsync(request.Entity.CategoryId, cancellationToken);
-                    if (findCategoryById != null)
-                    {
-                        await _unitOfWork.categoryRepository.DeleteAsync(request.Entity.CategoryId, cancellationToken);
-                        await _unitOfWork.categoryRepository.SaveAsync(cancellationToken);
-                        return new GenericResponse<string>
-                        {
-                            Content = null,
-                            Error = null,
-                            Message = "Category delelted Successfully.",
-                            Success = true
-                        };
-                    }
-                    return new GenericResponse<string> { Content = null, Error = null, Message = $"No record found with the given Category Id {request.Entity.CategoryId}", Success = false };
+                    return CreateErrorResponse($"No record found with the given Category Id {request.CategoryId}", "Not Found");
                 }
-                return new GenericResponse<string> { Content = null, Error = "Enter valid data", Message = "Please enter the valid data", Success = false };
-            }
-            catch (Exception ex)
-            {
+
+                await _unitOfWork.categoryRepository.DeleteAsync(request.CategoryId, cancellationToken);
+                await _unitOfWork.categoryRepository.SaveAsync(cancellationToken);
+
                 return new GenericResponse<string>
                 {
                     Content = null,
-                    Error = ex?.InnerException?.Message,
-                    Message = ex?.Message,
-                    Success = false
+                    Error = null,
+                    Message = "Category deleted successfully.",
+                    Success = true
                 };
             }
+            catch (Exception ex)
+            {
+                return CreateErrorResponse("An error occurred while deleting category", ex.Message);
+            }
+        }
+
+        private static GenericResponse<string> CreateErrorResponse(string message, string? error)
+        {
+            return new GenericResponse<string>
+            {
+                Content = null,
+                Error = error,
+                Message = message,
+                Success = false
+            };
         }
     }
 }

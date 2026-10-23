@@ -1,10 +1,10 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.DTO;
+using Application.Features.Categories.Commands;
 using Application.Features.Queries;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using static Application.DTO.Auth;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace WebApi.Controllers.Categories
 {
@@ -17,20 +17,25 @@ namespace WebApi.Controllers.Categories
         {
             return Ok(await _mediator.Send(new GetAllCategoriesQuery(), cancellationToken));
         }
+
         [HttpPost]
-        public async Task<IActionResult> CreateCategory(GenericCreateCommand<CategoryDto, GenericResponse<CategoryDto>> categoryRequest, CancellationToken cancellationToken)
+        public async Task<IActionResult> CreateCategory([FromBody] CategoryDto categoryRequest, CancellationToken cancellationToken)
         {
-            return Ok(await _mediator.Send(categoryRequest, cancellationToken));
+            return Ok(await _mediator.Send(new CreateCategoryCommand(categoryRequest), cancellationToken));
         }
+
         [HttpPut]
-        public async Task<IActionResult> UpdateCategory(GenericUpdateCommand<CategoryDto, GenericResponse<string>> updateCategoryRequest, CancellationToken cancellationToken)
+        public async Task<IActionResult> UpdateCategory([FromBody] CategoryDto updateCategoryRequest, CancellationToken cancellationToken)
         {
-            return Ok(await _mediator.Send(updateCategoryRequest, cancellationToken));
+            return Ok(await _mediator.Send(new UpdateCategoryCommand(updateCategoryRequest), cancellationToken));
         }
+
+        [HttpDelete("{id}")]
         [HttpDelete]
-        public async Task<IActionResult> DeleteCategory(GenericDeleteCommand<CategoryDto, GenericResponse<string>> categoryId, CancellationToken cancellationToken)
+        public async Task<IActionResult> DeleteCategory([FromRoute] int? id, [FromQuery] int? categoryId, [FromBody] CategoryDto? categoryDto, CancellationToken cancellationToken)
         {
-            return Ok(await _mediator.Send(categoryId, cancellationToken));
+            var targetId = id ?? categoryId ?? categoryDto?.CategoryId ?? 0;
+            return Ok(await _mediator.Send(new DeleteCategoryCommand(targetId), cancellationToken));
         }
     }
 }

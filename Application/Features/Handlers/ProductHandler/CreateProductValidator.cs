@@ -1,49 +1,48 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.Features.Products.Commands;
 using FluentValidation;
 
 namespace Application.Features.Handlers.ProductHandler
 {
-    public class RegisterValidator : AbstractValidator<GenericCreateCommand<ProductDto, ProductDto>>
+    public class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
     {
-        public RegisterValidator()
+        public CreateProductCommandValidator()
         {
-            RuleFor(x => x.Entity.Name)
+            RuleFor(x => x.Product)
+                .NotNull().WithMessage("Product data cannot be null.");
+
+            RuleFor(x => x.Product.Name)
                 .NotEmpty().WithMessage("Name is required.")
                 .MaximumLength(100).WithMessage("Name must not exceed 100 characters.");
 
-            RuleFor(x => x.Entity.CategoryId)
-                .NotEmpty().WithMessage("Category ID is required.");
+            RuleFor(x => x.Product.CategoryId)
+                .GreaterThan(0).WithMessage("Valid Category ID is required.");
 
-            RuleFor(x => x.Entity.BrandId)
-                .NotEmpty().WithMessage("Brand ID is required.");
+            RuleFor(x => x.Product.BrandId)
+                .GreaterThan(0).WithMessage("Valid Brand ID is required.");
 
-            //RuleFor(x => x.Entity.UploadImages)
-            //    .NotEmpty().WithMessage("Image is required.");
-
-            RuleFor(x => x.Entity.ListedBy)
-                .NotEmpty().WithMessage("Listed By is required.")
-                .MaximumLength(50).WithMessage("Listed By must not exceed 50 characters.");
-
-            //RuleFor(x => x.Entity.Price)
-            //    .NotEmpty().WithMessage("Price is required.")
-            //    .GreaterThan(0).WithMessage("Price must be greater than 0.");
-
-            //RuleFor(x => x.Entity.SalePrice)
-            //    .NotEmpty().WithMessage("Sale Price is required.")
-            //    .GreaterThan(0).WithMessage("Sale Price must be greater than 0.");
-
-            //RuleFor(x => x.Entity.SizeId)
-            //    .NotEmpty().WithMessage("Size is required.")
-            //    .MaximumLength(20).WithMessage("Size must not exceed 20 characters.");
-
-            RuleFor(x => x.Entity.Description)
+            RuleFor(x => x.Product.Description)
                 .NotEmpty().WithMessage("Description is required.")
-                .MaximumLength(500).WithMessage("Description must not exceed 500 characters.");
+                .MaximumLength(1000).WithMessage("Description must not exceed 1000 characters.");
 
-            RuleFor(x => x.Entity.SKU)
+            RuleFor(x => x.Product.SKU)
                 .NotEmpty().WithMessage("SKU is required.")
-                .MaximumLength(20).WithMessage("SKU must not exceed 20 characters.");
+                .MaximumLength(50).WithMessage("SKU must not exceed 50 characters.");
+        }
+    }
+
+    public class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
+    {
+        public UpdateProductCommandValidator()
+        {
+            RuleFor(x => x.Product)
+                .NotNull().WithMessage("Product data cannot be null.");
+
+            RuleFor(x => x.Product.ProductId)
+                .GreaterThan(0).WithMessage("Valid ProductId is required.");
+
+            RuleFor(x => x.Product.Name)
+                .NotEmpty().WithMessage("Name is required.")
+                .MaximumLength(100).WithMessage("Name must not exceed 100 characters.");
         }
     }
 }

@@ -1,9 +1,11 @@
 
 using Application;
+using Application.Common.Interfaces;
 using InfraStructure;
 using Microsoft.OpenApi.Models;
-using InfraStructure.Middlewares;
+using WebApi.Middleware;
 using Serilog;
+using WebApi.BackgroundServices;
 
 namespace WebApi
 {
@@ -23,8 +25,13 @@ namespace WebApi
                 builder.Services.AddControllers();
                 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
                 builder.Services.AddEndpointsApiExplorer();
+                builder.Services.AddMemoryCache();
                 builder.Services.AddApplication();
                 builder.Services.AddInfraStructure(builder.Configuration);
+
+                // Register Background Worker & Coordinator
+                builder.Services.AddSingleton<IBackgroundJobCoordinator, BackgroundJobCoordinator>();
+                builder.Services.AddHostedService<ScheduledOperationsBackgroundService>();
                 builder.Services.AddSwaggerGen(c =>
                 {
                     c.SwaggerDoc("v1", new OpenApiInfo { Title = "My API", Version = "v1" });
@@ -72,13 +79,27 @@ namespace WebApi
 
                 app.UseCors(options =>
                 {
-                    //options.WithOrigins("http://localhost:5176").AllowAnyMethod().AllowAnyHeader();
-                    options.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+                    options.WithOrigins(
+                        "http://localhost:5173",
+                        "https://localhost:5173",
+                        "http://localhost:5174",
+                        "https://localhost:5174",
+                        "http://localhost:5175",
+                        "https://localhost:5175",
+                        "http://localhost:5176",
+                        "https://localhost:5176",
+                        "http://localhost:3000"
+                    )
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials();
                 });
 
                 app.UseRouting();
 
                 app.UseAuthentication(); // Must come before Authorization
+
+                app.UseMiddleware<TenantResolutionMiddleware>();
 
                 app.UseAuthorization();  // Required before endpoint execution
 
@@ -89,7 +110,7 @@ namespace WebApi
 
                 app.Run();
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not HostAbortedException)
             {
                 Log.Fatal(ex, "Application start-up failed");
             }

@@ -1,21 +1,34 @@
-﻿using Application.Interfaces;
+using Application.Interfaces;
+using Domain.Common;
 using Domain.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace InfraStructure.Context
 {
     public class ApplicationDbContext : IdentityDbContext<Customer, Role, int>, IApplicationDbcontext
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
-        {
+        private readonly ITenantContext? _tenantContext;
 
+        public int CurrentTenantId => _tenantContext?.CurrentTenantId ?? 1;
+        public bool IsSuperAdmin => _tenantContext?.IsSuperAdminRequest ?? false;
+
+        public ApplicationDbContext(
+            DbContextOptions<ApplicationDbContext> options,
+            ITenantContext? tenantContext = null) : base(options)
+        {
+            _tenantContext = tenantContext;
         }
+
+        public DbSet<Tenant> Tenants { get; set; }
+        public DbSet<TenantSettings> TenantSettings { get; set; }
+        public DbSet<StoreRequest> StoreRequests { get; set; }
+        public DbSet<TenantUserMembership> TenantUserMemberships { get; set; }
+        public DbSet<TenantAuditLog> TenantAuditLogs { get; set; }
+
         public DbSet<Product> Product { get; set; }
         public DbSet<ProductVariant> ProductVariants { get; set; }
         public DbSet<ProductVariantSize> ProductVariantSizes { get; set; }
@@ -28,6 +41,9 @@ namespace InfraStructure.Context
         public DbSet<Cart> Cart { get; set; }
         public DbSet<Wishlist> Wishlist { get; set; }
         public DbSet<Review> Review { get; set; }
+        public DbSet<Coupon> Coupons { get; set; }
+        public DbSet<ReturnRequest> ReturnRequests { get; set; }
+        public DbSet<ReturnRequestItem> ReturnRequestItems { get; set; }
         public DbSet<Size> Sizes { get; set; }
         public DbSet<Fit> Fits { get; set; }
         public DbSet<Sleeve> Sleeves { get; set; }
@@ -35,45 +51,131 @@ namespace InfraStructure.Context
         public DbSet<FabricCare> FabricCares { get; set; }
         public DbSet<EmailOtp> EmailOtps { get; set; }
 
-        public async Task<int> SaveChangesAsync(CancellationToken cancellation)
+        public override int SaveChanges()
         {
-            return await base.SaveChangesAsync();
+            ApplyTenantRules();
+            return base.SaveChanges();
         }
+
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            ApplyTenantRules();
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+        {
+            return await Database.BeginTransactionAsync(cancellationToken);
+        }
+
+        private void ApplyTenantRules()
+        {
+            var currentTenantId = CurrentTenantId;
+
+            foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    if (entry.Entity.TenantId == 0)
+                    {
+                        entry.Entity.TenantId = currentTenantId;
+                    }
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    if (entry.Entity.TenantId == 0)
+                    {
+                        if (currentTenantId > 0)
+                        {
+                            entry.Entity.TenantId = currentTenantId;
+                        }
+                        else
+                        {
+                            entry.Property(nameof(ITenantEntity.TenantId)).IsModified = false;
+                        }
+                    }
+                }
+            }
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
+            // Automatically apply all IEntityTypeConfiguration<T> classes in assembly
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+            // Global Multi-Tenancy Query Filters
+            ConfigureMultiTenancyFilters(modelBuilder);
+
+            // Seed Initial Static Data & Default Tenant
+            SeedInitialData(modelBuilder);
+        }
+
+        private void ConfigureMultiTenancyFilters(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<Product>()
-                .HasKey(p => p.ProductId);
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
             modelBuilder.Entity<ProductVariant>()
-                .HasKey(pv => pv.ProductVariantId);
+                .HasQueryFilter(e => IsSuperAdmin || e.Product.TenantId == CurrentTenantId);
 
-            modelBuilder.Entity<Fabric>()
-                .HasKey(f => f.FabricId);
+            modelBuilder.Entity<Category>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
-            modelBuilder.Entity<ProductVariantSize>()
-                .HasKey(pvs => new { pvs.ProductVariantId, pvs.SizeId });
+            modelBuilder.Entity<Brand>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
-            modelBuilder.Entity<ProductVariantSize>()
-                .HasOne(pvs => pvs.ProductVariant)
-                .WithMany(pv => pv.ProductVariantSizes)
-                .HasForeignKey(pvs => pvs.ProductVariantId)
-                .OnDelete(DeleteBehavior.Cascade); // Ensure cascading delete is handled correctly
+            modelBuilder.Entity<Order>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
-            modelBuilder.Entity<CustomerAddress>()
-                .HasKey(address => address.CustomerAddressId);
+            modelBuilder.Entity<OrderItem>()
+                .HasQueryFilter(e => IsSuperAdmin || e.Order.TenantId == CurrentTenantId);
 
-            modelBuilder.Entity<CustomerAddress>()
-                .HasOne(address => address.Customer)
-                .WithMany(customer => customer.CustomerAddresses)
-                .HasForeignKey(address => address.CustomerId)
-                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Cart>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
             modelBuilder.Entity<CustomerAddress>()
-                .HasIndex(address => new { address.CustomerId, address.IsDefault });
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
 
-            modelBuilder.ApplyConfiguration(new RoleConfiguration());
+            modelBuilder.Entity<Wishlist>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<Review>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<Coupon>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<ReturnRequest>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+        }
+
+        private static void SeedInitialData(ModelBuilder modelBuilder)
+        {
+            // Seed Initial Default Tenant
+            modelBuilder.Entity<Tenant>().HasData(new Tenant
+            {
+                TenantId = 1,
+                Slug = "default",
+                StoreName = "Style Thread",
+                Status = TenantStatus.Active,
+                CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            });
+
+            modelBuilder.Entity<TenantSettings>().HasData(new TenantSettings
+            {
+                TenantSettingsId = 1,
+                TenantId = 1,
+                PrimaryColor = "#111827",
+                AccentColor = "#1d4ed8",
+                BackgroundColor = "#f8f9fb",
+                Currency = "INR",
+                FreeShippingThreshold = 500m,
+                DefaultShippingFee = 50m,
+                TaxPercentage = 18m
+            });
+
             modelBuilder.Entity<Sleeve>().HasData(SeedData.GetSleeves());
             modelBuilder.Entity<Fit>().HasData(SeedData.GetFits());
             modelBuilder.Entity<Size>().HasData(SeedData.GetSizes());
@@ -83,6 +185,5 @@ namespace InfraStructure.Context
             modelBuilder.Entity<Fabric>().HasData(SeedData.GetFabrics());
             modelBuilder.Entity<Color>().HasData(SeedData.GetColors());
         }
-
     }
 }

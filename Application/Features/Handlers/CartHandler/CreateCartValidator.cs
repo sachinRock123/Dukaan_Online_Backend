@@ -1,22 +1,20 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.Features.CartFeature.Commands;
 using FluentValidation;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Application.Features.Handlers.CartHandler
 {
-    public class CreateCategoryCommandValidator : AbstractValidator<GenericCreateCommand<CartDto, CartDto>>
+    public class AddToCartCommandValidator : AbstractValidator<AddToCartCommand>
     {
-        public CreateCategoryCommandValidator()
+        public AddToCartCommandValidator()
         {
-            RuleFor(x => x.Entity.CartId).NotEmpty().NotNull().WithMessage("{PropertyName} is required.");
-            RuleFor(x => x.Entity.ProductId).NotEmpty().NotNull().WithMessage("{PropertyName} is required."); 
-            RuleFor(x => x.Entity.CustomerId).NotEmpty().NotNull().WithMessage("{PropertyName} is required.");
-            RuleFor(x => x.Entity.Quantity).NotEmpty().NotNull().LessThan(5).GreaterThan(0).WithMessage("{PropertyName} is required.");
+            RuleFor(x => x.GetCartDto().ProductId)
+                .GreaterThan(0).WithMessage("Valid ProductId is required.");
+
+            RuleFor(x => x.GetCartDto().CustomerId)
+                .GreaterThan(0).WithMessage("Valid CustomerId is required.");
+
+            RuleFor(x => x.GetCartDto().Quantity)
+                .InclusiveBetween(1, 5).WithMessage("Quantity must be between 1 and 5.");
         }
     }
 }

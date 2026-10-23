@@ -1,4 +1,4 @@
-﻿using Application.DTO.Payment;
+using Application.DTO.Payment;
 using Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -13,5 +13,6 @@ namespace Application.Interfaces
         Task<RazorpayPaymentLinkResponse> CreatePaymentLinkAsync(RazorpayPaymentLinkRequest paymentLinkRequest);
         Task<RazorpayOrderResponseDTO> CreateOrderAsync(RazorpayOrderRequestDTO request, CancellationToken cancellationToken = default);
         bool VerifyPaymentSignature(RazorpayPaymentVerificationRequestDTO request);
+        Task<RazorpayRefundResponseDTO> ProcessRefundAsync(string paymentId, decimal amount, string? note = null, CancellationToken cancellationToken = default);
     }
 }

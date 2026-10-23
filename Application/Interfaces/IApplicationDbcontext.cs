@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -20,6 +20,20 @@ namespace Application.Interfaces
         DbSet<Cart> Cart { get; set; }
         DbSet<Wishlist> Wishlist { get; set; }
         DbSet<Review> Review { get; set; }
-        Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+        DbSet<Coupon> Coupons { get; set; }
+        DbSet<ReturnRequest> ReturnRequests { get; set; }
+        DbSet<ReturnRequestItem> ReturnRequestItems { get; set; }
+        DbSet<ProductVariant> ProductVariants { get; set; }
+        DbSet<ProductVariantSize> ProductVariantSizes { get; set; }
+        DbSet<Tenant> Tenants { get; set; }
+        DbSet<TenantSettings> TenantSettings { get; set; }
+        DbSet<StoreRequest> StoreRequests { get; set; }
+        DbSet<TenantUserMembership> TenantUserMemberships { get; set; }
+        DbSet<TenantAuditLog> TenantAuditLogs { get; set; }
+        DbSet<Size> Sizes { get; set; }
+        int CurrentTenantId { get; }
+        Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }
+        Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+        Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
     }
 }

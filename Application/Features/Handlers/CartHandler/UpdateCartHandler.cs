@@ -1,45 +1,95 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.DTO;
+using Application.Features.CartFeature.Commands;
 using Application.Interfaces.IRepository;
 using AutoMapper;
 using Domain.Entities;
 using MediatR;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using static Application.DTO.Auth;
+using CartEntity = Domain.Entities.Cart;
 
 namespace Application.Features.Handlers.CartHandler
 {
-    internal class UpdateCartHandler(IUnitOfWork _unitOfWork, IMapper _mapper) : IRequestHandler<GenericUpdateCommand<CartDto, GenericResponse<CartDto>>, GenericResponse<CartDto>>
+    public class UpdateCartHandler(IUnitOfWork _unitOfWork, IMapper _mapper) 
+        : IRequestHandler<UpdateCartCommand, GenericResponse<CartDto>>
     {
-        public async Task<GenericResponse<CartDto>> Handle(GenericUpdateCommand<CartDto, GenericResponse<CartDto>> request, CancellationToken cancellationToken)
+        public async Task<GenericResponse<CartDto>> Handle(UpdateCartCommand request, CancellationToken cancellationToken)
         {
             try
             {
-                if (request?.Entity != null)
+                var cartDto = request?.GetCartDto();
+                if (cartDto != null && cartDto.CartId > 0)
                 {
-                    Cart findCartItem = await _unitOfWork.cartRepository.GetByIdAsync(request.Entity.CartId, cancellationToken);
+                    CartEntity findCartItem = await _unitOfWork.cartRepository.GetByIdAsync(cartDto.CartId, cancellationToken);
                     if (findCartItem != null)
                     {
-                        var updateCartBinding = _mapper.Map(request.Entity, findCartItem);
+                        if (cartDto.Quantity < 1 || cartDto.Quantity > 5)
+                        {
+                            return new GenericResponse<CartDto>
+                            {
+                                Content = null,
+                                Error = "Invalid quantity",
+                                Message = "Quantity must be between 1 and 5.",
+                                Success = false
+                            };
+                        }
+
+                        var variants = await _unitOfWork.productVariantRepository.GetByProductIdAsync(findCartItem.ProductId, cancellationToken);
+                        var maxAvailableStock = variants?.Any() == true ? variants.Max(v => v.Inventory) : 0;
+
+                        if (maxAvailableStock <= 0)
+                        {
+                            return new GenericResponse<CartDto>
+                            {
+                                Content = null,
+                                Error = "Out of stock",
+                                Message = "This product is currently out of stock.",
+                                Success = false
+                            };
+                        }
+
+                        if (cartDto.Quantity > maxAvailableStock)
+                        {
+                            return new GenericResponse<CartDto>
+                            {
+                                Content = null,
+                                Error = "Insufficient stock",
+                                Message = $"Cannot set quantity to {cartDto.Quantity}. Only {maxAvailableStock} items available in stock.",
+                                Success = false
+                            };
+                        }
+
+                        var updateCartBinding = _mapper.Map(cartDto, findCartItem);
                         await _unitOfWork.cartRepository.UpdateAsync(updateCartBinding);
                         await _unitOfWork.cartRepository.SaveAsync(cancellationToken);
-                        return new GenericResponse<CartDto> { Content = request?.Entity, Error = "null", Message = "Cart Update Successfully", Success = true };
+
+                        return new GenericResponse<CartDto> 
+                        { 
+                            Content = cartDto, 
+                            Error = null, 
+                            Message = "Cart Updated Successfully", 
+                            Success = true 
+                        };
                     }
-                    return new GenericResponse<CartDto> { Content = null, Error = "Error while finding the record", Message = $"No Record found with the given Brand Id {request.Entity.CartId}", Success = false };
+                    return new GenericResponse<CartDto> 
+                    { 
+                        Content = null, 
+                        Error = "Error while finding record", 
+                        Message = $"No record found with the given Cart Id {cartDto.CartId}", 
+                        Success = false 
+                    };
                 }
-                return new GenericResponse<CartDto> { Content = null, Error = "Enter valid data", Message = "Please enter the valid data", Success = false };
+                return new GenericResponse<CartDto> { Content = null, Error = "Enter valid data", Message = "Please enter valid data", Success = false };
             }
             catch (Exception ex)
             {
                 return new GenericResponse<CartDto>
                 {
                     Content = null,
-                    Error = ex?.InnerException?.Message,
-                    Message = ex?.Message,
+                    Error = ex.Message,
+                    Message = "An error occurred while updating cart",
                     Success = false
                 };
             }

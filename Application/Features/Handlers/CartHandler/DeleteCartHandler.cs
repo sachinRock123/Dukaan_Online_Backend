@@ -1,7 +1,5 @@
-﻿using Application.DTO;
-using Application.Features.Command.GenericCommands;
+using Application.Features.CartFeature.Commands;
 using Application.Interfaces.IRepository;
-using Domain.Entities;
 using MediatR;
 using System;
 using System.Threading;
@@ -10,27 +8,37 @@ using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.CartHandler
 {
-    internal class DeleteCartHandler(IUnitOfWork _unitOfWork)
-        : IRequestHandler<GenericDeleteByIdCommand<int, GenericResponse<string>>, GenericResponse<string>>
+    public class DeleteCartHandler(IUnitOfWork _unitOfWork)
+        : IRequestHandler<DeleteCartItemCommand, GenericResponse<string>>
     {
-        public async Task<GenericResponse<string>> Handle(GenericDeleteByIdCommand<int, GenericResponse<string>> request, CancellationToken cancellationToken)
+        public async Task<GenericResponse<string>> Handle(DeleteCartItemCommand request, CancellationToken cancellationToken)
         {
             try
             {
-                var cartItem = await _unitOfWork.cartRepository.GetByIdAsync(request.Id, cancellationToken);
+                if (request == null || request.CartId <= 0)
+                {
+                    return new GenericResponse<string>
+                    {
+                        Content = null,
+                        Error = "Invalid CartId",
+                        Message = "Please enter valid cart ID.",
+                        Success = false
+                    };
+                }
 
+                var cartItem = await _unitOfWork.cartRepository.GetByIdAsync(request.CartId, cancellationToken);
                 if (cartItem is null)
                 {
                     return new GenericResponse<string>
                     {
                         Content = null,
                         Error = "Record not found",
-                        Message = $"No cart item found with the given Id {request.Id}",
+                        Message = $"No cart item found with ID {request.CartId}",
                         Success = false
                     };
                 }
 
-                await _unitOfWork.cartRepository.DeleteAsync(request.Id, cancellationToken);
+                await _unitOfWork.cartRepository.DeleteAsync(request.CartId, cancellationToken);
                 await _unitOfWork.cartRepository.SaveAsync(cancellationToken);
 
                 return new GenericResponse<string>
@@ -46,8 +54,8 @@ namespace Application.Features.Handlers.CartHandler
                 return new GenericResponse<string>
                 {
                     Content = null,
-                    Error = ex.InnerException?.Message ?? ex.Message,
-                    Message = "An error occurred while deleting the cart item.",
+                    Error = ex.Message,
+                    Message = "An error occurred while deleting cart item.",
                     Success = false
                 };
             }
