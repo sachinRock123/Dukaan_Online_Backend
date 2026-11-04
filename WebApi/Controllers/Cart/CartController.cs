@@ -3,6 +3,7 @@ using Application.Features.CartFeature.Commands;
 using Application.Features.CartFeature.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -60,11 +61,48 @@ namespace WebApi.Controllers.Cart
         }
 
         [HttpDelete]
-        [HttpDelete("{cartId}")]
-        public async Task<IActionResult> ClearCart([FromRoute] int? cartId, [FromQuery] int? id, CancellationToken cancellationToken)
+        [HttpDelete("{cartId:int}")]
+        public async Task<IActionResult> ClearCart(
+            [FromRoute] int? cartId,
+            [FromQuery(Name = "cartId")] int? queryCartId,
+            [FromQuery(Name = "id")] int? queryId,
+            [FromQuery(Name = "customerId")] int? queryCustomerId,
+            CancellationToken cancellationToken)
         {
-            var targetId = cartId ?? id ?? 0;
-            return Ok(await _mediator.Send(new DeleteCartItemCommand(targetId), cancellationToken));
+            var targetId = (cartId.HasValue && cartId.Value > 0)
+                ? cartId.Value
+                : (queryCartId.HasValue && queryCartId.Value > 0)
+                    ? queryCartId.Value
+                    : (queryId.HasValue && queryId.Value > 0)
+                        ? queryId.Value
+                        : 0;
+
+            var isSuperAdmin = User.IsInRole("SuperAdministrator");
+            var currentCustomerId = isSuperAdmin ? null : (GetCurrentCustomerId() ?? queryCustomerId);
+
+            var result = await _mediator.Send(new DeleteCartItemCommand(targetId, currentCustomerId), cancellationToken);
+            if (!result.Success)
+            {
+                if (result.Error == "Unauthorized")
+                {
+                    return Unauthorized(result);
+                }
+                if (result.Error == "Record not found")
+                {
+                    return NotFound(result);
+                }
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        private int? GetCurrentCustomerId()
+        {
+            var customerIdValue = User.FindFirst("userId")?.Value
+                ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            return int.TryParse(customerIdValue, out var customerId) ? customerId : null;
         }
     }
 }

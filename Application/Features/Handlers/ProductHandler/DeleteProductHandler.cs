@@ -1,5 +1,8 @@
 using Application.Features.Products.Commands;
+using Application.Interfaces;
 using Application.Interfaces.IRepository;
+using Domain.Common;
+using Domain.Entities;
 using MediatR;
 using System;
 using System.Threading;
@@ -8,9 +11,10 @@ using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.ProductHandler
 {
-    public class DeleteProductHandler(IUnitOfWork unitOfWork) : IRequestHandler<DeleteProductCommand, GenericResponse<string>>
+    public class DeleteProductHandler(IUnitOfWork unitOfWork, ITenantContext? tenantContext = null) : IRequestHandler<DeleteProductCommand, GenericResponse<string>>
     {
         private readonly IUnitOfWork _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        private readonly ITenantContext? _tenantContext = tenantContext;
 
         public async Task<GenericResponse<string>> Handle(DeleteProductCommand request, CancellationToken cancellationToken)
         {
@@ -25,6 +29,15 @@ namespace Application.Features.Handlers.ProductHandler
                 if (product == null)
                 {
                     return CreateErrorResponse($"No record found with the given Product Id {request.ProductId}", null);
+                }
+
+                // Explicit tenant isolation guard
+                if (product is ITenantEntity tenantEntity &&
+                    _tenantContext?.CurrentTenantId.HasValue == true &&
+                    !(_tenantContext.IsSuperAdminRequest) &&
+                    tenantEntity.TenantId != _tenantContext.CurrentTenantId.Value)
+                {
+                    return CreateErrorResponse("Forbidden: You do not have permission to delete products belonging to another store.", "Forbidden");
                 }
 
                 await _unitOfWork.productRepository.DeleteAsync(request.ProductId, cancellationToken);

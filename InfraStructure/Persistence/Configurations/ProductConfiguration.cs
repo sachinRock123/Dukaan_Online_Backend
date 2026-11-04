@@ -30,6 +30,11 @@ namespace InfraStructure.Persistence.Configurations
                 .WithMany(pv => pv.ProductVariantSizes)
                 .HasForeignKey(pvs => pvs.ProductVariantId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.HasOne(pvs => pvs.Size)
+                .WithMany()
+                .HasForeignKey(pvs => pvs.SizeId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
     }
 

@@ -16,7 +16,7 @@ namespace Application.DTO
         public int CategoryId { get; set; }
         public int BrandId { get; set; }
         public DateTime ListedOn { get; set; }
-        public string ListedBy { get; set; }
+        public string? ListedBy { get; set; }
         public int FitId { get; set; }
         public int FabricId { get; set; }
         public int SleeveId { get; set; }
@@ -24,7 +24,7 @@ namespace Application.DTO
         public int NeckTypeId { get; set; }
         public int FabricCareId { get; set; }
         public int TenantId { get; set; }
-        public ICollection<ProductVariantDto> ProductVariants { get; set; }
+        public ICollection<ProductVariantDto>? ProductVariants { get; set; }
     }
 
     public class ProductVariantDto
@@ -36,15 +36,15 @@ namespace Application.DTO
         public decimal SalePrice { get; set; }
         public int Discount { get; set; }
         public int Inventory { get; set; }
-        public List<string> Image { get; set; }
-        public ICollection<ProductVariantSizeDto> ProductVariantSizes { get; set; } // Ensure proper mapping
+        public List<string>? Image { get; set; }
+        public ICollection<ProductVariantSizeDto>? ProductVariantSizes { get; set; } // Ensure proper mapping
     }
 
     public class ProductVariantSizeDto
     {
         public int ProductVariantId { get; set; }
         public int SizeId { get; set; }
-        public SizeDto Size { get; set; } // Ensure Size object is fully mapped
+        public SizeDto? Size { get; set; } // Ensure Size object is fully mapped
     }
 
     public class SizeDto

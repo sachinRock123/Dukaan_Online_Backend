@@ -201,37 +201,48 @@ namespace Application.Features.Orders.Commands
                                 .ThenInclude(variant => variant.ProductVariantSizes)
                     .FirstAsync(item => item.OrderId == order.OrderId, cancellationToken);
 
-                // Asynchronously send order confirmation email without blocking
-                _ = Task.Run(async () =>
+                // Prepare email parameters synchronously before returning/scheduling background task to avoid EF Core DbContext multi-thread concurrency / disposal issues
+                var customerEmail = savedOrder.Customer?.Email;
+                var customerName = $"{savedOrder.Customer?.FirstName} {savedOrder.Customer?.LastName}".Trim();
+                if (string.IsNullOrWhiteSpace(customerEmail))
                 {
-                    try
-                    {
-                        var cust = savedOrder.Customer ?? await dbContext.Customer.FindAsync(customerId);
-                        if (cust != null && !string.IsNullOrWhiteSpace(cust.Email))
-                        {
-                            var emailItems = savedOrder.OrderItems.Select(i => new OrderItemEmailDto
-                            {
-                                ProductName = i.Product?.Name ?? $"Item #{i.ProductId}",
-                                Quantity = i.Quantity,
-                                Price = i.Price,
-                                ColorName = i.Product?.ProductVariants?.FirstOrDefault()?.Color?.ColorName,
-                                SizeName = i.Product?.ProductVariants?.FirstOrDefault()?.ProductVariantSizes?.FirstOrDefault()?.SizeId.ToString()
-                            }).ToList();
+                    var cust = await dbContext.Customer.FindAsync(new object[] { customerId }, cancellationToken);
+                    customerEmail = cust?.Email;
+                    customerName = $"{cust?.FirstName} {cust?.LastName}".Trim();
+                }
 
+                if (!string.IsNullOrWhiteSpace(customerEmail))
+                {
+                    var orderId = savedOrder.OrderId;
+                    var orderTotal = savedOrder.Total;
+                    var deliveryAddress = savedOrder.DeliveryAddress;
+                    var emailItems = savedOrder.OrderItems.Select(i => new OrderItemEmailDto
+                    {
+                        ProductName = i.Product?.Name ?? $"Item #{i.ProductId}",
+                        Quantity = i.Quantity,
+                        Price = i.Price,
+                        ColorName = i.Product?.ProductVariants?.FirstOrDefault()?.Color?.ColorName,
+                        SizeName = i.Product?.ProductVariants?.FirstOrDefault()?.ProductVariantSizes?.FirstOrDefault()?.SizeId.ToString()
+                    }).ToList();
+
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
                             await emailService.SendOrderConfirmationEmail(
-                                cust.Email,
-                                $"{cust.FirstName} {cust.LastName}".Trim(),
-                                savedOrder.OrderId,
-                                savedOrder.Total,
-                                savedOrder.DeliveryAddress,
+                                customerEmail,
+                                customerName,
+                                orderId,
+                                orderTotal,
+                                deliveryAddress,
                                 emailItems);
                         }
-                    }
-                    catch
-                    {
-                        // Non-blocking
-                    }
-                });
+                        catch
+                        {
+                            // Non-blocking
+                        }
+                    });
+                }
 
                 return new GenericResponse<OrderResponse>
                 {

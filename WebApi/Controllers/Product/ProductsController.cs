@@ -3,9 +3,11 @@ using Application.Features.Products.Commands;
 using Application.Features.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading;
 using System.Threading.Tasks;
+using static Application.DTO.Auth;
 
 namespace WebApi.Controllers.Product
 {
@@ -44,7 +46,34 @@ namespace WebApi.Controllers.Product
         [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> CreateProduct([FromBody] ProductDto productDto, CancellationToken cancellationToken)
         {
+            if (productDto == null)
+            {
+                return BadRequest(new GenericResponse<ProductDto>
+                {
+                    Success = false,
+                    Error = "Invalid Request",
+                    Message = "Product data cannot be null."
+                });
+            }
+
             var response = await _mediator.Send(new CreateProductCommand(productDto), cancellationToken);
+            if (!response.Success)
+            {
+                if (response.Error == "Unauthorized" || response.Error == "Forbidden")
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, response);
+                }
+                if (response.Error == "Not Found")
+                {
+                    return NotFound(response);
+                }
+                if (response.Error == "Database Error" || response.Error == "Internal Server Error")
+                {
+                    return StatusCode(StatusCodes.Status500InternalServerError, response);
+                }
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
 
@@ -52,17 +81,36 @@ namespace WebApi.Controllers.Product
         [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> UpdateProduct([FromRoute] int ProductId, [FromBody] ProductDto updateProduct, CancellationToken cancellationToken)
         {
-            if (updateProduct != null)
+            if (updateProduct == null)
             {
-                if (updateProduct.ProductId <= 0 && ProductId > 0)
+                return BadRequest(new GenericResponse<string>
                 {
-                    updateProduct.ProductId = ProductId;
-                }
-
-                var response = await _mediator.Send(new UpdateProductCommand(updateProduct), cancellationToken);
-                return Ok(response);
+                    Success = false,
+                    Error = "Invalid Request",
+                    Message = "Please enter valid product data."
+                });
             }
-            return BadRequest("Please enter valid product data.");
+
+            if (updateProduct.ProductId <= 0 && ProductId > 0)
+            {
+                updateProduct.ProductId = ProductId;
+            }
+
+            var response = await _mediator.Send(new UpdateProductCommand(updateProduct), cancellationToken);
+            if (!response.Success)
+            {
+                if (response.Error == "Forbidden")
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, response);
+                }
+                if (response.Error == "Not Found" || response.Error == "Not Found or Forbidden")
+                {
+                    return NotFound(response);
+                }
+                return BadRequest(response);
+            }
+
+            return Ok(response);
         }
 
         [HttpDelete]
@@ -73,10 +121,20 @@ namespace WebApi.Controllers.Product
             var targetId = productId ?? id ?? productDto?.ProductId ?? 0;
             if (targetId <= 0)
             {
-                return BadRequest("Invalid product ID.");
+                return BadRequest(new GenericResponse<string>
+                {
+                    Success = false,
+                    Error = "Invalid Product ID",
+                    Message = "Invalid product ID."
+                });
             }
 
             var response = await _mediator.Send(new DeleteProductCommand(targetId), cancellationToken);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
     }

@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.IRepository;
+using Application.Interfaces.IRepository;
 using Microsoft.EntityFrameworkCore;
 using InfraStructure.Context;
 using System.Collections.Generic;
@@ -23,9 +23,35 @@ namespace InfraStructure.Repository
 
         public async Task<bool> UpdateProductVariantSizeAsync(IEnumerable<Domain.Entities.ProductVariantSize> productVariantsizes, CancellationToken cancellationToken)
         {
-            _dbContext.ProductVariantSizes.UpdateRange(productVariantsizes);
-            await _dbContext.SaveChangesAsync(cancellationToken);
-            return await Task.FromResult(true);
+            var list = productVariantsizes.ToList();
+            var variantIds = list.Select(x => x.ProductVariantId).Where(id => id > 0).Distinct().ToList();
+
+            if (variantIds.Count > 0)
+            {
+                var existing = await _dbContext.ProductVariantSizes
+                    .Where(x => variantIds.Contains(x.ProductVariantId))
+                    .ToListAsync(cancellationToken);
+
+                if (existing.Count > 0)
+                {
+                    _dbContext.ProductVariantSizes.RemoveRange(existing);
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                }
+            }
+
+            var toAdd = list.Select(x => new Domain.Entities.ProductVariantSize
+            {
+                ProductVariantId = x.ProductVariantId,
+                SizeId = x.SizeId
+            }).ToList();
+
+            if (toAdd.Count > 0)
+            {
+                await _dbContext.ProductVariantSizes.AddRangeAsync(toAdd, cancellationToken);
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            return true;
         }
     }
 }
