@@ -1,0 +1,12 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/TestResults
+**/logs
+*.user
+*.suo
+*.db
+*.db-shm
+*.db-wal

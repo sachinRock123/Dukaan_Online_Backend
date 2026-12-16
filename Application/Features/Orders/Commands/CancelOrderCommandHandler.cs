@@ -70,7 +70,7 @@ namespace Application.Features.Orders.Commands
                 ? (isStaff ? "Cancelled by store operations." : "Cancelled by customer request.")
                 : request.Reason.Trim();
 
-            // Restore variant stock
+            // Restore variant stock and record ReturnRestock ledger entry
             foreach (var item in order.OrderItems)
             {
                 var variant = await dbContext.ProductVariants
@@ -78,6 +78,21 @@ namespace Application.Features.Orders.Commands
                 if (variant != null)
                 {
                     variant.Inventory += item.Quantity;
+
+                    var restockTx = new Domain.Entities.InventoryTransaction
+                    {
+                        TenantId = order.TenantId,
+                        ProductVariantId = variant.ProductVariantId,
+                        TransactionType = Domain.Entities.InventoryTransactionType.ReturnRestock,
+                        QuantityDelta = item.Quantity,
+                        ResultingStock = variant.Inventory,
+                        UnitCostPrice = variant.CostPrice,
+                        ReferenceNumber = $"ORD-CANCEL-{order.OrderId}",
+                        Notes = $"Restock from cancelled order #{order.OrderId}. Reason: {order.CancellationReason}",
+                        RecordedByUserId = customerId,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    await dbContext.InventoryTransactions.AddAsync(restockTx, cancellationToken);
                 }
             }
 

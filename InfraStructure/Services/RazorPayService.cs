@@ -8,16 +8,18 @@ using System.Text;
 
 namespace InfraStructure.Services
 {
-    internal class RazorPayService : IRazorpayService
+    public class RazorPayService : IRazorpayService
     {
         private readonly string _razorpayApiKey;
         private readonly string _razorpayApiSecret;
+        private readonly string _webhookSecret;
         private readonly string _currency;
 
         public RazorPayService(IConfiguration configuration)
         {
             _razorpayApiKey = configuration["Razorpay:ApiKey"] ?? string.Empty;
             _razorpayApiSecret = configuration["Razorpay:ApiSecret"] ?? string.Empty;
+            _webhookSecret = configuration["Razorpay:WebhookSecret"] ?? _razorpayApiSecret;
             if (string.IsNullOrWhiteSpace(_razorpayApiKey) || string.IsNullOrWhiteSpace(_razorpayApiSecret))
                 throw new InvalidOperationException("Razorpay:ApiKey and Razorpay:ApiSecret must be configured.");
             _currency = configuration["Razorpay:Currency"] ?? "INR";
@@ -82,6 +84,23 @@ namespace InfraStructure.Services
             var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(_razorpayApiSecret), Encoding.UTF8.GetBytes(payload));
             byte[] received;
             try { received = Convert.FromHexString(request.RazorpaySignature); }
+            catch (FormatException) { return false; }
+
+            return CryptographicOperations.FixedTimeEquals(expected, received);
+        }
+
+        public bool VerifyWebhookSignature(string rawBody, string receivedSignature, string? secret = null)
+        {
+            if (string.IsNullOrWhiteSpace(rawBody) || string.IsNullOrWhiteSpace(receivedSignature))
+                return false;
+
+            var key = !string.IsNullOrWhiteSpace(secret) ? secret : (!string.IsNullOrWhiteSpace(_webhookSecret) ? _webhookSecret : _razorpayApiSecret);
+            if (string.IsNullOrWhiteSpace(key))
+                return false;
+
+            var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(rawBody));
+            byte[] received;
+            try { received = Convert.FromHexString(receivedSignature.Trim()); }
             catch (FormatException) { return false; }
 
             return CryptographicOperations.FixedTimeEquals(expected, received);

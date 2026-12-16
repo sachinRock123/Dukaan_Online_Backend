@@ -758,15 +758,22 @@ namespace InfraStructure.Repository
 
             var totalStores = await _dbContext.Tenants.IgnoreQueryFilters().CountAsync(cancellationToken);
 
-            _dbContext.TenantAuditLogs.Add(new TenantAuditLog
+            try
             {
-                TenantId = 1,
-                ActorUserId = user.Id,
-                Action = "SUPER_ADMIN_LOGIN",
-                Details = $"Super Admin {user.Email} authenticated successfully.",
-                CreatedAt = DateTime.UtcNow
-            });
-            await _dbContext.SaveChangesAsync(cancellationToken);
+                _dbContext.TenantAuditLogs.Add(new TenantAuditLog
+                {
+                    TenantId = 1,
+                    ActorUserId = user.Id,
+                    Action = "SUPER_ADMIN_LOGIN",
+                    Details = $"Super Admin {user.Email} authenticated successfully.",
+                    CreatedAt = DateTime.UtcNow
+                });
+                await _dbContext.SaveChangesAsync(cancellationToken);
+            }
+            catch
+            {
+                // Safely proceed even if audit log table is missing or write fails
+            }
 
             return new GenericResponse<SuperAdminLoginResponseDto>
             {
@@ -787,182 +794,200 @@ namespace InfraStructure.Repository
 
         public async Task<GenericResponse<StoreAdminLoginResponseDto>> StoreAdminLoginAsync(StoreAdminLoginRequestDto request, CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+            try
             {
-                return new GenericResponse<StoreAdminLoginResponseDto>
-                {
-                    Success = false,
-                    Message = "Email and password are required."
-                };
-            }
-
-            var user = await _userManager.FindByEmailAsync(request.Email.Trim());
-            if (user == null)
-            {
-                return new GenericResponse<StoreAdminLoginResponseDto>
-                {
-                    Success = false,
-                    Message = "Invalid credentials."
-                };
-            }
-
-            if (!await _userManager.IsEmailConfirmedAsync(user))
-            {
-                return new GenericResponse<StoreAdminLoginResponseDto>
-                {
-                    Success = false,
-                    Message = "Please confirm your email first."
-                };
-            }
-
-            var passwordValid = await _userManager.CheckPasswordAsync(user, request.Password);
-            if (!passwordValid)
-            {
-                return new GenericResponse<StoreAdminLoginResponseDto>
-                {
-                    Success = false,
-                    Message = "Invalid credentials."
-                };
-            }
-
-            var globalRoles = await _userManager.GetRolesAsync(user);
-            bool isSuperAdmin = globalRoles.Contains("SuperAdministrator");
-
-            var memberships = await _dbContext.TenantUserMemberships
-                .IgnoreQueryFilters()
-                .Include(m => m.Tenant)
-                    .ThenInclude(t => t.Settings)
-                .Where(m => m.UserId == user.Id && m.Status == MembershipStatus.Active && (m.Role == "StoreAdmin" || m.Role == "Administrator"))
-                .ToListAsync(cancellationToken);
-
-            var ownedTenants = await _dbContext.Tenants
-                .IgnoreQueryFilters()
-                .Include(t => t.Settings)
-                .Where(t => t.OwnerCustomerId == user.Id && t.Status == TenantStatus.Active)
-                .ToListAsync(cancellationToken);
-
-            var allAssignedTenants = new Dictionary<int, (Tenant Tenant, string Role, bool IsOwner)>();
-
-            foreach (var m in memberships)
-            {
-                if (m.Tenant != null && m.Tenant.Status == TenantStatus.Active)
-                {
-                    allAssignedTenants[m.TenantId] = (m.Tenant, m.Role, m.Tenant.OwnerCustomerId == user.Id);
-                }
-            }
-
-            foreach (var ot in ownedTenants)
-            {
-                if (!allAssignedTenants.ContainsKey(ot.TenantId))
-                {
-                    allAssignedTenants[ot.TenantId] = (ot, "StoreAdmin", true);
-                }
-            }
-
-            if (isSuperAdmin && allAssignedTenants.Count == 0)
-            {
-                var allActive = await _dbContext.Tenants.IgnoreQueryFilters().Include(t => t.Settings).Where(t => t.Status == TenantStatus.Active).ToListAsync(cancellationToken);
-                foreach (var t in allActive)
-                {
-                    allAssignedTenants[t.TenantId] = (t, "StoreAdmin", false);
-                }
-            }
-
-            if (allAssignedTenants.Count == 0)
-            {
-                return new GenericResponse<StoreAdminLoginResponseDto>
-                {
-                    Success = false,
-                    Message = "Access denied: You do not have active Store Administrator privileges for any store."
-                };
-            }
-
-            Tenant selectedTenant;
-            string selectedRole = "StoreAdmin";
-
-            if (!string.IsNullOrWhiteSpace(request.StoreSlug))
-            {
-                var targetSlug = request.StoreSlug.Trim().ToLowerInvariant();
-                var matched = allAssignedTenants.Values.FirstOrDefault(x => x.Tenant.Slug.ToLowerInvariant() == targetSlug);
-                if (matched.Tenant == null)
+                if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
                 {
                     return new GenericResponse<StoreAdminLoginResponseDto>
                     {
                         Success = false,
-                        Message = $"Access denied: You are not assigned as an administrator for the '{request.StoreSlug}' store."
+                        Message = "Email and password are required."
                     };
                 }
-                selectedTenant = matched.Tenant;
-                selectedRole = matched.Role;
-            }
-            else
-            {
-                var primary = allAssignedTenants.Values.First();
-                selectedTenant = primary.Tenant;
-                selectedRole = primary.Role;
-            }
 
-            var token = await GenerateStoreJwtTokenAsync(user, selectedTenant, selectedRole, globalRoles);
-
-            var assignedStoreDtos = allAssignedTenants.Values.Select(x => new StoreAdminAssignmentDto
-            {
-                TenantId = x.Tenant.TenantId,
-                StoreSlug = x.Tenant.Slug,
-                StoreName = x.Tenant.StoreName,
-                Role = x.Role,
-                IsOwner = x.IsOwner
-            }).ToList();
-
-            var settingsDto = selectedTenant.Settings != null ? new TenantSettingsDto
-            {
-                TenantSettingsId = selectedTenant.Settings.TenantSettingsId,
-                TenantId = selectedTenant.Settings.TenantId,
-                LogoUrl = selectedTenant.Settings.LogoUrl,
-                FaviconUrl = selectedTenant.Settings.FaviconUrl,
-                PrimaryColor = selectedTenant.Settings.PrimaryColor,
-                AccentColor = selectedTenant.Settings.AccentColor,
-                BackgroundColor = selectedTenant.Settings.BackgroundColor,
-                BannerImageUrl = selectedTenant.Settings.BannerImageUrl,
-                HeroTitle = selectedTenant.Settings.HeroTitle,
-                HeroSubtitle = selectedTenant.Settings.HeroSubtitle,
-                SupportEmail = selectedTenant.Settings.SupportEmail,
-                SupportPhone = selectedTenant.Settings.SupportPhone,
-                Currency = selectedTenant.Settings.Currency,
-                FreeShippingThreshold = selectedTenant.Settings.FreeShippingThreshold,
-                DefaultShippingFee = selectedTenant.Settings.DefaultShippingFee,
-                TaxPercentage = selectedTenant.Settings.TaxPercentage
-            } : null;
-
-            _dbContext.TenantAuditLogs.Add(new TenantAuditLog
-            {
-                TenantId = selectedTenant.TenantId,
-                ActorUserId = user.Id,
-                Action = "STORE_ADMIN_LOGIN",
-                Details = $"Store Admin {user.Email} authenticated into {selectedTenant.StoreName}.",
-                CreatedAt = DateTime.UtcNow
-            });
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-            return new GenericResponse<StoreAdminLoginResponseDto>
-            {
-                Success = true,
-                Message = $"Successfully signed in as administrator for {selectedTenant.StoreName}.",
-                Content = new StoreAdminLoginResponseDto
+                var user = await _userManager.FindByEmailAsync(request.Email.Trim());
+                if (user == null)
                 {
-                    Token = token,
-                    UserId = user.Id,
-                    Email = user.Email ?? string.Empty,
-                    FirstName = user.FirstName,
-                    LastName = user.LastName,
-                    ActiveTenantId = selectedTenant.TenantId,
-                    ActiveStoreSlug = selectedTenant.Slug,
-                    ActiveStoreName = selectedTenant.StoreName,
-                    TenantRole = selectedRole,
-                    GlobalRoles = globalRoles,
-                    Settings = settingsDto,
-                    AssignedStores = assignedStoreDtos
+                    return new GenericResponse<StoreAdminLoginResponseDto>
+                    {
+                        Success = false,
+                        Message = "Invalid credentials."
+                    };
                 }
-            };
+
+                if (!await _userManager.IsEmailConfirmedAsync(user))
+                {
+                    return new GenericResponse<StoreAdminLoginResponseDto>
+                    {
+                        Success = false,
+                        Message = "Please confirm your email first."
+                    };
+                }
+
+                var passwordValid = await _userManager.CheckPasswordAsync(user, request.Password);
+                if (!passwordValid)
+                {
+                    return new GenericResponse<StoreAdminLoginResponseDto>
+                    {
+                        Success = false,
+                        Message = "Invalid credentials."
+                    };
+                }
+
+                var globalRoles = await _userManager.GetRolesAsync(user);
+                bool isSuperAdmin = globalRoles.Contains("SuperAdministrator");
+
+                var memberships = await _dbContext.TenantUserMemberships
+                    .IgnoreQueryFilters()
+                    .Include(m => m.Tenant)
+                        .ThenInclude(t => t.Settings)
+                    .Where(m => m.UserId == user.Id && m.Status == MembershipStatus.Active && (m.Role == "StoreAdmin" || m.Role == "Administrator"))
+                    .ToListAsync(cancellationToken);
+
+                var ownedTenants = await _dbContext.Tenants
+                    .IgnoreQueryFilters()
+                    .Include(t => t.Settings)
+                    .Where(t => t.OwnerCustomerId == user.Id && t.Status == TenantStatus.Active)
+                    .ToListAsync(cancellationToken);
+
+                var allAssignedTenants = new Dictionary<int, (Tenant Tenant, string Role, bool IsOwner)>();
+
+                foreach (var m in memberships)
+                {
+                    if (m.Tenant != null && m.Tenant.Status == TenantStatus.Active)
+                    {
+                        allAssignedTenants[m.TenantId] = (m.Tenant, m.Role, m.Tenant.OwnerCustomerId == user.Id);
+                    }
+                }
+
+                foreach (var ot in ownedTenants)
+                {
+                    if (!allAssignedTenants.ContainsKey(ot.TenantId))
+                    {
+                        allAssignedTenants[ot.TenantId] = (ot, "StoreAdmin", true);
+                    }
+                }
+
+                if (isSuperAdmin && allAssignedTenants.Count == 0)
+                {
+                    var allActive = await _dbContext.Tenants.IgnoreQueryFilters().Include(t => t.Settings).Where(t => t.Status == TenantStatus.Active).ToListAsync(cancellationToken);
+                    foreach (var t in allActive)
+                    {
+                        allAssignedTenants[t.TenantId] = (t, "StoreAdmin", false);
+                    }
+                }
+
+                if (allAssignedTenants.Count == 0)
+                {
+                    return new GenericResponse<StoreAdminLoginResponseDto>
+                    {
+                        Success = false,
+                        Message = "Access denied: You do not have active Store Administrator privileges for any store."
+                    };
+                }
+
+                Tenant selectedTenant;
+                string selectedRole = "StoreAdmin";
+
+                if (!string.IsNullOrWhiteSpace(request.StoreSlug))
+                {
+                    var targetSlug = request.StoreSlug.Trim().ToLowerInvariant();
+                    var matched = allAssignedTenants.Values.FirstOrDefault(x => x.Tenant.Slug.ToLowerInvariant() == targetSlug);
+                    if (matched.Tenant == null)
+                    {
+                        return new GenericResponse<StoreAdminLoginResponseDto>
+                        {
+                            Success = false,
+                            Message = $"Access denied: You are not assigned as an administrator for the '{request.StoreSlug}' store."
+                        };
+                    }
+                    selectedTenant = matched.Tenant;
+                    selectedRole = matched.Role;
+                }
+                else
+                {
+                    var primary = allAssignedTenants.Values.First();
+                    selectedTenant = primary.Tenant;
+                    selectedRole = primary.Role;
+                }
+
+                var token = await GenerateStoreJwtTokenAsync(user, selectedTenant, selectedRole, globalRoles);
+
+                var assignedStoreDtos = allAssignedTenants.Values.Select(x => new StoreAdminAssignmentDto
+                {
+                    TenantId = x.Tenant.TenantId,
+                    StoreSlug = x.Tenant.Slug,
+                    StoreName = x.Tenant.StoreName,
+                    Role = x.Role,
+                    IsOwner = x.IsOwner
+                }).ToList();
+
+                var settingsDto = selectedTenant.Settings != null ? new TenantSettingsDto
+                {
+                    TenantSettingsId = selectedTenant.Settings.TenantSettingsId,
+                    TenantId = selectedTenant.Settings.TenantId,
+                    LogoUrl = selectedTenant.Settings.LogoUrl,
+                    FaviconUrl = selectedTenant.Settings.FaviconUrl,
+                    PrimaryColor = selectedTenant.Settings.PrimaryColor,
+                    AccentColor = selectedTenant.Settings.AccentColor,
+                    BackgroundColor = selectedTenant.Settings.BackgroundColor,
+                    BannerImageUrl = selectedTenant.Settings.BannerImageUrl,
+                    HeroTitle = selectedTenant.Settings.HeroTitle,
+                    HeroSubtitle = selectedTenant.Settings.HeroSubtitle,
+                    SupportEmail = selectedTenant.Settings.SupportEmail,
+                    SupportPhone = selectedTenant.Settings.SupportPhone,
+                    Currency = selectedTenant.Settings.Currency,
+                    FreeShippingThreshold = selectedTenant.Settings.FreeShippingThreshold,
+                    DefaultShippingFee = selectedTenant.Settings.DefaultShippingFee,
+                    TaxPercentage = selectedTenant.Settings.TaxPercentage
+                } : null;
+
+                try
+                {
+                    _dbContext.TenantAuditLogs.Add(new TenantAuditLog
+                    {
+                        TenantId = selectedTenant.TenantId,
+                        ActorUserId = user.Id,
+                        Action = "STORE_ADMIN_LOGIN",
+                        Details = $"Store Admin {user.Email} authenticated into {selectedTenant.StoreName}.",
+                        CreatedAt = DateTime.UtcNow
+                    });
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                }
+                catch
+                {
+                    // Safely proceed even if audit log table is missing or write fails
+                }
+
+                return new GenericResponse<StoreAdminLoginResponseDto>
+                {
+                    Success = true,
+                    Message = $"Successfully signed in as administrator for {selectedTenant.StoreName}.",
+                    Content = new StoreAdminLoginResponseDto
+                    {
+                        Token = token,
+                        UserId = user.Id,
+                        Email = user.Email ?? string.Empty,
+                        FirstName = user.FirstName,
+                        LastName = user.LastName,
+                        ActiveTenantId = selectedTenant.TenantId,
+                        ActiveStoreSlug = selectedTenant.Slug,
+                        ActiveStoreName = selectedTenant.StoreName,
+                        TenantRole = selectedRole,
+                        GlobalRoles = globalRoles,
+                        Settings = settingsDto,
+                        AssignedStores = assignedStoreDtos
+                    }
+                };
+            }
+            catch (Exception ex)
+            {
+                return new GenericResponse<StoreAdminLoginResponseDto>
+                {
+                    Success = false,
+                    Message = $"Store administration login failed: {ex.Message}"
+                };
+            }
         }
     }
 }

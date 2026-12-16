@@ -24,9 +24,16 @@ namespace WebApi.Controllers.Product
     public class AuthController(IMediator _mediator, IUserService _userService) : ControllerBase
     {
         [HttpPost("/api/store/{storeSlug}/auth/login")]
-        public async Task<IActionResult> StoreLogin(string storeSlug, [FromBody] StoreLoginRequestDto request, CancellationToken cancellationToken)
+        [HttpPost("/api/Customers/login")]
+        [HttpPost("/api/Customer/login")]
+        public async Task<IActionResult> StoreLogin([FromRoute] string? storeSlug, [FromBody] StoreLoginRequestDto request, CancellationToken cancellationToken)
         {
-            var result = await _userService.StoreLoginAsync(storeSlug, request, cancellationToken);
+            var effectiveSlug = !string.IsNullOrWhiteSpace(storeSlug) ? storeSlug : Request.Headers["X-Tenant-Slug"].ToString();
+            if (string.IsNullOrWhiteSpace(effectiveSlug)) effectiveSlug = Request.Query["tenant"].ToString();
+            if (string.IsNullOrWhiteSpace(effectiveSlug)) effectiveSlug = Request.Query["store"].ToString();
+            if (string.IsNullOrWhiteSpace(effectiveSlug)) effectiveSlug = "fashor-boutique";
+
+            var result = await _userService.StoreLoginAsync(effectiveSlug, request, cancellationToken);
             if (!result.Success)
             {
                 return BadRequest(result);
@@ -35,9 +42,16 @@ namespace WebApi.Controllers.Product
         }
 
         [HttpPost("/api/store/{storeSlug}/auth/register")]
-        public async Task<IActionResult> StoreRegister(string storeSlug, [FromBody] StoreRegisterRequestDto request, CancellationToken cancellationToken)
+        [HttpPost("/api/Customers/register")]
+        [HttpPost("/api/Customer/register")]
+        public async Task<IActionResult> StoreRegister([FromRoute] string? storeSlug, [FromBody] StoreRegisterRequestDto request, CancellationToken cancellationToken)
         {
-            var result = await _userService.StoreRegisterAsync(storeSlug, request, cancellationToken);
+            var effectiveSlug = !string.IsNullOrWhiteSpace(storeSlug) ? storeSlug : Request.Headers["X-Tenant-Slug"].ToString();
+            if (string.IsNullOrWhiteSpace(effectiveSlug)) effectiveSlug = Request.Query["tenant"].ToString();
+            if (string.IsNullOrWhiteSpace(effectiveSlug)) effectiveSlug = Request.Query["store"].ToString();
+            if (string.IsNullOrWhiteSpace(effectiveSlug)) effectiveSlug = "fashor-boutique";
+
+            var result = await _userService.StoreRegisterAsync(effectiveSlug, request, cancellationToken);
             if (!result.Success)
             {
                 return BadRequest(result);

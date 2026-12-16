@@ -1,4 +1,4 @@
-using Application.Features.Brands.Commands;
+﻿using Application.Features.Brands.Commands;
 using FluentValidation;
 
 namespace Application.Features.Handlers.BrandHandler

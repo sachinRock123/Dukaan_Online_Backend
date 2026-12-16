@@ -76,13 +76,17 @@ namespace Application.Features.Tenants.Commands
                 StoreName = request.StoreName.Trim(),
                 DesiredSlug = slug,
                 CustomDomain = request.CustomDomain?.Trim().ToLowerInvariant(),
+                LogoUrl = request.LogoUrl?.Trim(),
                 BusinessDescription = request.BusinessDescription?.Trim(),
                 OwnerFirstName = request.OwnerFirstName.Trim(),
                 OwnerLastName = request.OwnerLastName.Trim(),
                 ContactEmail = request.ContactEmail.Trim(),
                 ContactPhone = request.ContactPhone.Trim(),
                 RequesterUserId = currentUserId > 0 ? currentUserId : (request.RequesterUserId > 0 ? request.RequesterUserId : null),
-                RequesterEmail = !string.IsNullOrWhiteSpace(currentUserEmail) && currentUserEmail != "unknown@stylethread.com" ? currentUserEmail : request.ContactEmail.Trim(),
+                RequesterEmail = !string.IsNullOrWhiteSpace(currentUserEmail) && currentUserEmail != "unknown@dukaanonline.com" ? currentUserEmail : request.ContactEmail.Trim(),
+                SelectedSellingCategoriesJson = request.SelectedCategoryIds != null && request.SelectedCategoryIds.Count > 0
+                    ? System.Text.Json.JsonSerializer.Serialize(request.SelectedCategoryIds)
+                    : null,
                 Status = StoreRequestStatus.Pending,
                 CreatedAt = DateTime.UtcNow
             };

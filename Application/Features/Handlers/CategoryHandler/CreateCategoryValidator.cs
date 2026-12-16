@@ -1,4 +1,4 @@
-using Application.Features.Categories.Commands;
+﻿using Application.Features.Categories.Commands;
 using FluentValidation;
 
 namespace Application.Features.Handlers.CategoryHandler

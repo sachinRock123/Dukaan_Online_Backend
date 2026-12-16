@@ -83,6 +83,7 @@ namespace Style_Thread.Architecture.Tests
                         ColorId = 1,
                         Price = 799m,
                         SalePrice = 599m,
+                        CostPrice = 350m,
                         Discount = 25,
                         Inventory = 50,
                         ProductVariantSizes = new List<ProductVariantSizeDto>
@@ -139,6 +140,7 @@ namespace Style_Thread.Architecture.Tests
                         ColorId = 2,
                         Price = 1200m,
                         SalePrice = 999m,
+                        CostPrice = 500m,
                         Inventory = 20,
                         ProductVariantSizes = new List<ProductVariantSizeDto>
                         {
@@ -179,6 +181,7 @@ namespace Style_Thread.Architecture.Tests
                         ColorId = 3,
                         Price = 2500m,
                         SalePrice = 2000m,
+                        CostPrice = 1100m,
                         Inventory = 15,
                         ProductVariantSizes = new List<ProductVariantSizeDto>
                         {
@@ -221,6 +224,7 @@ namespace Style_Thread.Architecture.Tests
                         ColorId = 1,
                         Price = 500m,
                         SalePrice = 650m, // Invalid: sale price > regular price
+                        CostPrice = 250m,
                         Inventory = 10
                     }
                 }
@@ -257,6 +261,7 @@ namespace Style_Thread.Architecture.Tests
                         ColorId = 1,
                         Price = 1499m,
                         SalePrice = 1199m,
+                        CostPrice = 700m,
                         Inventory = 30,
                         ProductVariantSizes = new List<ProductVariantSizeDto>
                         {
@@ -269,6 +274,7 @@ namespace Style_Thread.Architecture.Tests
                         ColorId = 2,
                         Price = 1499m,
                         SalePrice = 1199m,
+                        CostPrice = 700m,
                         Inventory = 25,
                         ProductVariantSizes = new List<ProductVariantSizeDto>
                         {

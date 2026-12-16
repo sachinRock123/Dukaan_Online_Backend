@@ -27,9 +27,13 @@ namespace WebApi.Controllers
 
         [HttpGet("seller")]
         [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
-        public async Task<IActionResult> GetSellerAnalytics(CancellationToken cancellationToken)
+        public async Task<IActionResult> GetSellerAnalytics(
+            [FromQuery] string? timeRange,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            CancellationToken cancellationToken)
         {
-            var response = await mediator.Send(new GetSellerAnalyticsQuery(), cancellationToken);
+            var response = await mediator.Send(new GetSellerAnalyticsQuery(timeRange, startDate, endDate), cancellationToken);
             return Ok(CreateResponse(true, "Store analytics retrieved successfully.", response));
         }
 

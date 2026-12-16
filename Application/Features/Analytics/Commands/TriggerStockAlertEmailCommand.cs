@@ -75,10 +75,10 @@ namespace Application.Features.Analytics.Commands
             }
             if (string.IsNullOrWhiteSpace(recipientEmail))
             {
-                recipientEmail = "seller@stylethread.com";
+                recipientEmail = "seller@dukaanonline.com";
             }
 
-            var storeName = tenant?.StoreName ?? "Style Thread";
+            var storeName = tenant?.StoreName ?? "DukaanOnline Store";
 
             _ = Task.Run(async () =>
             {

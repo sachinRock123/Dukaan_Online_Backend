@@ -1,4 +1,4 @@
-using Application.Features.Products.Commands;
+﻿using Application.Features.Products.Commands;
 using FluentValidation;
 
 namespace Application.Features.Handlers.ProductHandler

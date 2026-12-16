@@ -34,7 +34,7 @@ namespace WebApi
                 builder.Services.AddHostedService<ScheduledOperationsBackgroundService>();
                 builder.Services.AddSwaggerGen(c =>
                 {
-                    c.SwaggerDoc("v1", new OpenApiInfo { Title = "My API", Version = "v1" });
+                    c.SwaggerDoc("v1", new OpenApiInfo { Title = "DukaanOnline Multi-Tenant Commerce API", Version = "v1" });
 
                     // Add security definition for bearer token
                     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -63,13 +63,26 @@ namespace WebApi
 
                 var app = builder.Build();
 
+                // Seed Platform and Multi-Tenant Dummy Data on Startup
+                try
+                {
+                    using (var scope = app.Services.CreateScope())
+                    {
+                        InfraStructure.Persistence.DukaanOnlineDataSeeder.SeedAsync(scope.ServiceProvider).GetAwaiter().GetResult();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "An error occurred while seeding DukaanOnline test data on startup.");
+                }
+
                 // Configure the HTTP request pipeline.
                 if (app.Environment.IsDevelopment())
                 {
                     app.UseSwagger();
                     app.UseSwaggerUI(c =>
                     {
-                        c.SwaggerEndpoint("/swagger/v1/swagger.json", "My API V1");
+                        c.SwaggerEndpoint("/swagger/v1/swagger.json", "DukaanOnline API V1");
                     });
                 }
 

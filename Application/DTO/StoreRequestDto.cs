@@ -18,6 +18,7 @@ namespace Application.DTO
         public string StoreName { get; set; } = string.Empty;
         public string DesiredSlug { get; set; } = string.Empty;
         public string? CustomDomain { get; set; }
+        public string? LogoUrl { get; set; }
         public string? BusinessDescription { get; set; }
 
         // Owner Contact
@@ -28,6 +29,9 @@ namespace Application.DTO
 
         // Optional applicant user link if logged in
         public int? RequesterUserId { get; set; }
+
+        // Selected Selling Categories (Fashion Marketplace)
+        public List<int>? SelectedCategoryIds { get; set; }
     }
 
     public class ResubmitStoreRequestDto
@@ -55,6 +59,9 @@ namespace Application.DTO
         public string? AdminNotes { get; set; }
         public string? InquiryNotes { get; set; }
         public string? RejectionReason { get; set; }
+        public IndustryType? AssignedIndustryType { get; set; }
+        public string? Subdomain { get; set; }
+        public string? LogoUrl { get; set; }
 
         // Optional immediate admin assignment upon approval
         public int? AssignAdminUserId { get; set; }
@@ -92,6 +99,7 @@ namespace Application.DTO
         public string StoreName { get; set; } = string.Empty;
         public string DesiredSlug { get; set; } = string.Empty;
         public string? CustomDomain { get; set; }
+        public string? LogoUrl { get; set; }
         public string? BusinessDescription { get; set; }
 
         // Owner Contact
@@ -110,6 +118,8 @@ namespace Application.DTO
         public string? AdminNotes { get; set; }
         public string? InquiryNotes { get; set; }
         public string? RejectionReason { get; set; }
+        public IndustryType? AssignedIndustryType { get; set; }
+        public string? Subdomain { get; set; }
 
         // Output & Assignment
         public int? CreatedTenantId { get; set; }
@@ -135,6 +145,9 @@ namespace Application.DTO
         public string StatusName => Status.ToString();
         public string? InquiryNotes { get; set; }
         public string? RejectionReason { get; set; }
+        public IndustryType? AssignedIndustryType { get; set; }
+        public string? Subdomain { get; set; }
+        public string? LogoUrl { get; set; }
         public string? AdminNotes { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? ReviewedAt { get; set; }

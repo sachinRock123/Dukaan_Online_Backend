@@ -42,8 +42,11 @@ namespace Application.Features.CustomerAddresses.Mappers
 
         public static string NormalizeAddressType(string? locationTypeTag)
         {
-            var normalized = locationTypeTag?.Trim().ToUpperInvariant();
-            return normalized == "WORK" ? "WORK" : "HOME";
+            if (string.IsNullOrWhiteSpace(locationTypeTag)) return "HOME";
+            var normalized = locationTypeTag.Trim().ToUpperInvariant();
+            if (normalized == "OFFICE" || normalized == "WORK") return "OFFICE";
+            if (normalized == "OTHER") return "OTHER";
+            return "HOME";
         }
     }
 }

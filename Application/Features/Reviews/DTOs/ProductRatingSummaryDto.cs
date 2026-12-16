@@ -1,4 +1,4 @@
-namespace Application.Features.Reviews.DTOs
+﻿namespace Application.Features.Reviews.DTOs
 {
     public class ProductRatingSummaryDto
     {

@@ -4,6 +4,7 @@ using Application.Interfaces;
 using Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,7 +14,8 @@ namespace Application.Features.Tenants.Commands
 {
     public class UpdateTenantSettingsCommandHandler(
         IApplicationDbcontext context,
-        ITenantContext tenantContext)
+        ITenantContext tenantContext,
+        IMemoryCache? cache = null)
         : IRequestHandler<UpdateTenantSettingsCommand, GenericResponse<TenantSettingsDto>>
     {
         public async Task<GenericResponse<TenantSettingsDto>> Handle(UpdateTenantSettingsCommand command, CancellationToken cancellationToken)
@@ -61,18 +63,50 @@ namespace Application.Features.Tenants.Commands
 
             TenantMapper.ApplySettingsUpdate(settings, command.Request);
 
+            if (!string.IsNullOrWhiteSpace(command.Request.StoreName))
+            {
+                var targetTenant = await context.Tenants
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(item => item.TenantId == tenantId, cancellationToken);
+                if (targetTenant != null)
+                {
+                    targetTenant.StoreName = command.Request.StoreName.Trim();
+                }
+            }
+
             var auditLog = new TenantAuditLog
             {
                 TenantId = tenantId,
                 ActorUserId = command.CurrentUserId,
                 Action = "SETTINGS_UPDATED",
-                Details = $"Updated tenant #{tenantId} store settings.",
+                Details = $"Updated tenant #{tenantId} store settings and branding.",
                 IpAddress = command.RemoteIpAddress,
                 CreatedAt = DateTime.UtcNow
             };
             await context.TenantAuditLogs.AddAsync(auditLog, cancellationToken);
 
             await context.SaveChangesAsync(cancellationToken);
+
+            // Immediate cache invalidation so updated branding takes effect instantly on live storefront
+            if (cache != null)
+            {
+                cache.Remove($"tenant:id:{tenantId}");
+                var t = await context.Tenants
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(item => item.TenantId == tenantId, cancellationToken);
+                if (t != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(t.Slug))
+                    {
+                        cache.Remove($"tenant:slug:{t.Slug.ToLowerInvariant()}");
+                    }
+                    if (!string.IsNullOrWhiteSpace(t.CustomDomain))
+                    {
+                        cache.Remove($"tenant:host:{t.CustomDomain.ToLowerInvariant()}");
+                    }
+                }
+                cache.Remove("tenant:default");
+            }
 
             return new GenericResponse<TenantSettingsDto>
             {

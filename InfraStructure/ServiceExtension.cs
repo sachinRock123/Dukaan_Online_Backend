@@ -24,9 +24,23 @@ namespace InfraStructure
         public static void AddInfraStructure(this IServiceCollection services, IConfiguration configuration)
         {
             // Database Context
-            services.AddDbContext<ApplicationDbContext>(option => option.UseSqlServer(
-                configuration.GetConnectionString("Constr")
-            ));
+            var connectionString = configuration.GetConnectionString("Constr");
+            var dbProvider = configuration["DatabaseProvider"] ?? "Sqlite";
+
+            bool useSqlite = string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase) ||
+                             (connectionString != null && (connectionString.Contains(".db") || connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase)));
+
+            if (useSqlite)
+            {
+                var sqliteConn = !string.IsNullOrWhiteSpace(connectionString) && connectionString.Contains("Data Source=")
+                    ? connectionString
+                    : "Data Source=dukaanonline.db";
+                services.AddDbContext<ApplicationDbContext>(option => option.UseSqlite(sqliteConn));
+            }
+            else
+            {
+                services.AddDbContext<ApplicationDbContext>(option => option.UseSqlServer(connectionString));
+            }
 
             services.AddScoped<IApplicationDbcontext>(sp => sp.GetRequiredService<ApplicationDbContext>());
             services.AddScoped<ITenantContext, TenantContext>();
@@ -99,6 +113,20 @@ namespace InfraStructure
                     ),
 
                     RoleClaimType = ClaimTypes.Role
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnAuthenticationFailed = context =>
+                    {
+                        Console.WriteLine($"[JWT ERROR] Authentication failed: {context.Exception.GetType().Name} - {context.Exception.Message}");
+                        return Task.CompletedTask;
+                    },
+                    OnChallenge = context =>
+                    {
+                        Console.WriteLine($"[JWT CHALLENGE] Error: {context.Error}, ErrorDescription: {context.ErrorDescription}");
+                        return Task.CompletedTask;
+                    }
                 };
             });
 

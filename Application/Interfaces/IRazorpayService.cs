@@ -13,6 +13,7 @@ namespace Application.Interfaces
         Task<RazorpayPaymentLinkResponse> CreatePaymentLinkAsync(RazorpayPaymentLinkRequest paymentLinkRequest);
         Task<RazorpayOrderResponseDTO> CreateOrderAsync(RazorpayOrderRequestDTO request, CancellationToken cancellationToken = default);
         bool VerifyPaymentSignature(RazorpayPaymentVerificationRequestDTO request);
+        bool VerifyWebhookSignature(string rawBody, string receivedSignature, string? secret = null);
         Task<RazorpayRefundResponseDTO> ProcessRefundAsync(string paymentId, decimal amount, string? note = null, CancellationToken cancellationToken = default);
     }
 }

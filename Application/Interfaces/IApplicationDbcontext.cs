@@ -1,9 +1,10 @@
-using Domain.Entities;
+﻿using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Application.Interfaces
@@ -31,6 +32,14 @@ namespace Application.Interfaces
         DbSet<TenantUserMembership> TenantUserMemberships { get; set; }
         DbSet<TenantAuditLog> TenantAuditLogs { get; set; }
         DbSet<Size> Sizes { get; set; }
+        DbSet<InventoryTransaction> InventoryTransactions { get; set; }
+        DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
+        DbSet<TenantSubscription> TenantSubscriptions { get; set; }
+        DbSet<PlatformInvoice> PlatformInvoices { get; set; }
+        DbSet<PlatformInvoiceItem> PlatformInvoiceItems { get; set; }
+        DbSet<DemoBooking> DemoBookings { get; set; }
+        DbSet<FashionCategory> FashionCategories { get; set; }
+        DbSet<StoreCategory> StoreCategories { get; set; }
         int CurrentTenantId { get; }
         Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.IRepository;
+using Application.Interfaces.IRepository;
 using Domain.Entities;
 using MimeKit;
 using InfraStructure.Context;
@@ -82,7 +82,7 @@ namespace InfraStructure.Repository
                             <p>Thank you for registering. Please use the OTP below to verify your email address. This OTP is valid for <strong>5 minutes</strong>.</p>
                             <div class='otp'>{otp}</div>
                             <p>If you did not request this, please ignore this email.</p>
-                            <div class='footer'>© {DateTime.UtcNow.Year} StyleThread. All rights reserved.</div>
+                            <div class='footer'>© {DateTime.UtcNow.Year} DukaanOnline. All rights reserved.</div>
                         </div>
                     </body>
                 </html>";

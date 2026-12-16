@@ -163,7 +163,7 @@ namespace WebApi.BackgroundServices
                             }
                             if (string.IsNullOrWhiteSpace(recipientEmail))
                             {
-                                recipientEmail = "seller@stylethread.com";
+                                recipientEmail = "seller@dukaanonline.com";
                             }
 
                             await emailService.SendLowStockAlertEmail(recipientEmail, tenant.StoreName, lowStockDtos);
@@ -197,13 +197,61 @@ namespace WebApi.BackgroundServices
                     _logger.LogInformation("Deactivated {Count} expired promotional coupon(s).", deactivatedCoupons);
                 }
 
+                // 3. Process Overdue Invoices & Grace Period Policy (7 Days)
+                var gracePeriodThreshold = executedAt.AddDays(-7);
+                var overdueInvoices = await dbContext.PlatformInvoices
+                    .IgnoreQueryFilters()
+                    .Include(i => i.Tenant)
+                    .Where(i => (i.Status == PlatformInvoiceStatus.Sent || i.Status == PlatformInvoiceStatus.Overdue) && i.DueDate < gracePeriodThreshold)
+                    .ToListAsync(cancellationToken);
+
+                var overdueAlertsCount = 0;
+                if (overdueInvoices.Count > 0)
+                {
+                    foreach (var invoice in overdueInvoices)
+                    {
+                        if (invoice.Status != PlatformInvoiceStatus.Overdue)
+                        {
+                            invoice.Status = PlatformInvoiceStatus.Overdue;
+                        }
+
+                        // Check if an alert was already logged within the last 24 hours
+                        var recentAlertExists = await dbContext.TenantAuditLogs
+                            .AnyAsync(l => l.TenantId == invoice.TenantId &&
+                                           l.Action == "INVOICE_OVERDUE_ALERT" &&
+                                           l.CreatedAt >= executedAt.AddHours(-24), cancellationToken);
+
+                        if (!recentAlertExists)
+                        {
+                            var audit = new TenantAuditLog
+                            {
+                                TenantId = invoice.TenantId,
+                                ActorUserId = 1, // System administrator user
+                                Action = "INVOICE_OVERDUE_ALERT",
+                                Details = $"Invoice #{invoice.InvoiceNumber} (₹{invoice.TotalAmount}) is overdue beyond the 7-day grace period. Due date was {invoice.DueDate:yyyy-MM-dd}. Flagged for Super Admin hold evaluation.",
+                                IpAddress = "background-service",
+                                PreviousStateJson = System.Text.Json.JsonSerializer.Serialize(new { invoice.Status, invoice.DueDate }),
+                                NewStateJson = System.Text.Json.JsonSerializer.Serialize(new { Status = "Overdue", GracePeriodExceeded = true }),
+                                CreatedAt = executedAt
+                            };
+                            await dbContext.TenantAuditLogs.AddAsync(audit, cancellationToken);
+                            overdueAlertsCount++;
+                        }
+                    }
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    if (overdueAlertsCount > 0)
+                    {
+                        _logger.LogWarning("Recorded {Count} overdue invoice alert(s) past the 7-day grace period.", overdueAlertsCount);
+                    }
+                }
+
                 // Update Telemetry
                 _lastRunUtc = executedAt;
                 _nextRunUtc = executedAt.AddHours(intervalHours);
                 _runCount++;
                 _lastError = null;
 
-                var summary = $"Processed {activeTenants.Count} store(s). Dispatched {dispatchedAlerts} low-stock digest email(s) covering {totalLowStockSkus} SKU(s). Deactivated {deactivatedCoupons} expired coupon(s).";
+                var summary = $"Processed {activeTenants.Count} store(s). Dispatched {dispatchedAlerts} low-stock digest email(s) covering {totalLowStockSkus} SKU(s). Deactivated {deactivatedCoupons} expired coupon(s). Flagged {overdueAlertsCount} overdue invoice alert(s).";
                 _lastExecutionSummary = summary;
 
                 _logger.LogInformation("Scheduled background operations completed successfully: {Summary}", summary);

@@ -1,4 +1,4 @@
-namespace Application.Features.Analytics.DTOs
+﻿namespace Application.Features.Analytics.DTOs
 {
     public class LowStockItemResponse
     {

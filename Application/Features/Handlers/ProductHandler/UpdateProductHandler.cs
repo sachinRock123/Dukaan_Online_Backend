@@ -60,6 +60,16 @@ namespace Application.Features.Handlers.ProductHandler
             {
                 foreach (ProductVariantDto productVariant in request.Product.ProductVariants)
                 {
+                    if (productVariant.CostPrice <= 0)
+                    {
+                        return new GenericResponse<string>
+                        {
+                            Message = "Cost price is mandatory and must be greater than zero for all product variants.",
+                            Success = false,
+                            Error = "Validation Error"
+                        };
+                    }
+
                     if (productVariant.Image != null && productVariant.Image.Count > 0)
                     {
                         var uploadedImageUrls = new List<string>();

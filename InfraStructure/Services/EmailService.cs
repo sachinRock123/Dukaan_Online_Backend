@@ -500,7 +500,7 @@ namespace InfraStructure.Services
 
             var mail = new MailMessage
             {
-                From = new MailAddress(!string.IsNullOrEmpty(fromEmail) ? fromEmail : "stylethread@gmail.com", "Style Thread"),
+                From = new MailAddress(!string.IsNullOrEmpty(fromEmail) ? fromEmail : "noreply@dukaanonline.com", "DukaanOnline Platform"),
                 Subject = subject,
                 Body = htmlBody,
                 IsBodyHtml = true

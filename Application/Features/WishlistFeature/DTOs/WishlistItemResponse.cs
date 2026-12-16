@@ -1,4 +1,4 @@
-namespace Application.Features.WishlistFeature.DTOs
+﻿namespace Application.Features.WishlistFeature.DTOs
 {
     public class WishlistItemResponse
     {

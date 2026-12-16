@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text.Json.Serialization;
 
 namespace Domain.Entities
@@ -9,7 +9,11 @@ namespace Domain.Entities
         Approved = 2,
         Rejected = 3,
         InformationRequired = 4,
-        UnderReview = 5
+        UnderReview = 5,
+        DemoScheduled = 6,
+        DemoCompleted = 7,
+        ProposalSent = 8,
+        Active = 9
     }
 
     public class StoreRequest
@@ -24,11 +28,13 @@ namespace Domain.Entities
         public string? BusinessAddress { get; set; }
         public string? WebsiteOrSocialUrl { get; set; }
         public string? EstimatedInventoryScale { get; set; }
+        public string? SelectedSellingCategoriesJson { get; set; } // e.g. "[1, 2, 5]" selected during wizard
 
         // Storefront Preference
         public string? StoreName { get; set; }
         public string? DesiredSlug { get; set; }
         public string? CustomDomain { get; set; }
+        public string? LogoUrl { get; set; }
         public string? BusinessDescription { get; set; }
 
         // Owner Contact

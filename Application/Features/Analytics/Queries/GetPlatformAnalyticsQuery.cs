@@ -1,4 +1,4 @@
-using Application.Features.Analytics.DTOs;
+﻿using Application.Features.Analytics.DTOs;
 using Application.Interfaces;
 using Domain.Entities;
 using MediatR;

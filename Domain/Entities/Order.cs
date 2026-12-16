@@ -1,4 +1,4 @@
-using Domain.Common;
+﻿using Domain.Common;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -19,6 +19,8 @@ namespace Domain.Entities
         public decimal ShippingCost { get; set; }
         [Column(TypeName = "decimal(18,2)")]
         public decimal Tax { get; set; }
+        [Column(TypeName = "decimal(18,2)")]
+        public decimal TotalCostOfGoods { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? DeliveryAddress { get; set; }
         public string? RazorpayOrderId { get; set; }

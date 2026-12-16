@@ -92,13 +92,14 @@ namespace Application.Features.Handlers.ProductHandler
                     };
                 }
 
-                if (productDto.BrandId <= 0)
+                // Brand validation only mandatory for clothing
+                if (productDto.IndustryType == IndustryType.ClothingFashion && (!productDto.BrandId.HasValue || productDto.BrandId <= 0))
                 {
                     return new GenericResponse<ProductDto>
                     {
                         Content = null,
                         Error = "Validation Error",
-                        Message = "A valid brand must be selected.",
+                        Message = "A valid brand must be selected for clothing products.",
                         Success = false
                     };
                 }
@@ -107,29 +108,29 @@ namespace Application.Features.Handlers.ProductHandler
                 var allMasterSizes = (await _unitOfWork.sizeRepository.GetAllAsync(cancellationToken)).ToList();
                 var sizeLookup = allMasterSizes.ToDictionary(s => s.SizeId, s => s.SizeName);
 
-                // 3. Variant & Size Validation
+                // 3. Variant Validation
                 if (productDto.ProductVariants != null && productDto.ProductVariants.Count > 0)
                 {
                     foreach (var variant in productDto.ProductVariants)
                     {
-                        if (variant.ColorId <= 0)
+                        if (productDto.IndustryType == IndustryType.ClothingFashion && (!variant.ColorId.HasValue || variant.ColorId <= 0))
                         {
                             return new GenericResponse<ProductDto>
                             {
                                 Content = null,
                                 Error = "Validation Error",
-                                Message = "Please select a valid color for each product variant.",
+                                Message = "Please select a valid color for each clothing product variant.",
                                 Success = false
                             };
                         }
 
-                        if (variant.Price < 0 || variant.SalePrice < 0)
+                        if (variant.Price < 0 || variant.SalePrice < 0 || variant.CostPrice < 0)
                         {
                             return new GenericResponse<ProductDto>
                             {
                                 Content = null,
                                 Error = "Validation Error",
-                                Message = "Price and sale price cannot be negative.",
+                                Message = "Price, sale price, and cost price cannot be negative.",
                                 Success = false
                             };
                         }
@@ -173,6 +174,22 @@ namespace Application.Features.Handlers.ProductHandler
                                 }
                             }
                         }
+
+                        // Enforce mandatory CostPrice input for every SKU variant
+                        if (variant.CostPrice <= 0 && productDto.CostPrice > 0)
+                        {
+                            variant.CostPrice = productDto.CostPrice;
+                        }
+                        else if (variant.CostPrice <= 0)
+                        {
+                            return new GenericResponse<ProductDto>
+                            {
+                                Content = null,
+                                Error = "Validation Error",
+                                Message = $"Cost price for variant '{variant.VariantSKU ?? "Default"}' is mandatory and must be greater than zero for accurate COGS tracking.",
+                                Success = false
+                            };
+                        }
                     }
                 }
 
@@ -180,7 +197,6 @@ namespace Application.Features.Handlers.ProductHandler
                 var isSuperAdmin = _tenantContext?.IsSuperAdminRequest ?? false;
                 var currentTenantId = _tenantContext?.CurrentTenantId ?? 1;
 
-                // Non-superadmin sellers and store-admins are strictly bound to their active store tenant
                 int resolvedTenantId = isSuperAdmin && productDto.TenantId > 0
                     ? productDto.TenantId
                     : currentTenantId;
@@ -193,11 +209,30 @@ namespace Application.Features.Handlers.ProductHandler
                 product.TenantId = resolvedTenantId;
                 product.ListedOn = product.ListedOn == default ? DateTime.UtcNow : product.ListedOn;
                 product.ListedBy = string.IsNullOrWhiteSpace(product.ListedBy) ? "Seller" : product.ListedBy;
-                product.FitId = product.FitId > 0 ? product.FitId : 1;
-                product.FabricId = product.FabricId > 0 ? product.FabricId : 1;
-                product.SleeveId = product.SleeveId > 0 ? product.SleeveId : 1;
-                product.NeckTypeId = product.NeckTypeId > 0 ? product.NeckTypeId : 1;
-                product.FabricCareId = product.FabricCareId > 0 ? product.FabricCareId : 1;
+                product.IndustryType = productDto.IndustryType;
+                product.BasePrice = productDto.BasePrice;
+                product.CostPrice = productDto.CostPrice;
+                product.TaxPercentage = productDto.TaxPercentage;
+                product.IsActive = productDto.IsActive;
+                product.IndustryAttributesJson = productDto.IndustryAttributesJson;
+
+                if (product.IndustryType == IndustryType.ClothingFashion)
+                {
+                    product.FitId = product.FitId.GetValueOrDefault() > 0 ? product.FitId : 1;
+                    product.FabricId = product.FabricId.GetValueOrDefault() > 0 ? product.FabricId : 1;
+                    product.SleeveId = product.SleeveId.GetValueOrDefault() > 0 ? product.SleeveId : 1;
+                    product.NeckTypeId = product.NeckTypeId.GetValueOrDefault() > 0 ? product.NeckTypeId : 1;
+                    product.FabricCareId = product.FabricCareId.GetValueOrDefault() > 0 ? product.FabricCareId : 1;
+                }
+                else
+                {
+                    product.FitId = productDto.FitId > 0 ? productDto.FitId : null;
+                    product.FabricId = productDto.FabricId > 0 ? productDto.FabricId : null;
+                    product.SleeveId = productDto.SleeveId > 0 ? productDto.SleeveId : null;
+                    product.NeckTypeId = productDto.NeckTypeId > 0 ? productDto.NeckTypeId : null;
+                    product.FabricCareId = productDto.FabricCareId > 0 ? productDto.FabricCareId : null;
+                    product.BrandId = productDto.BrandId > 0 ? productDto.BrandId : null;
+                }
 
                 // 6. Process Product Variants, Images & Clean Size Relationships
                 if (product.ProductVariants != null)
@@ -207,9 +242,19 @@ namespace Application.Features.Handlers.ProductHandler
 
                     foreach (var variant in product.ProductVariants)
                     {
+                        var vDto = variantDtoList.ElementAtOrDefault(vIndex);
+
                         variant.ProductVariantId = 0;
                         variant.ProductId = 0;
                         variant.Product = product;
+                        if (vDto != null)
+                        {
+                            variant.CostPrice = vDto.CostPrice;
+                            variant.VariantSKU = string.IsNullOrWhiteSpace(vDto.VariantSKU) ? $"{product.SKU}-{vIndex + 1}" : vDto.VariantSKU;
+                            variant.VariantName = vDto.VariantName;
+                            variant.BarCode = vDto.BarCode;
+                            variant.VariantAttributesJson = vDto.VariantAttributesJson;
+                        }
 
                         // Process variant images
                         if (variant.Image != null && variant.Image.Count > 0)
@@ -239,8 +284,7 @@ namespace Application.Features.Handlers.ProductHandler
                             variant.Image = uploadedImageUrls;
                         }
 
-                        // Attach deduplicated ProductVariantSizes with null Size navigation to avoid IDENTITY_INSERT error
-                        var vDto = variantDtoList.ElementAtOrDefault(vIndex);
+                        // Attach deduplicated ProductVariantSizes with null Size navigation
                         var distinctSizeIds = vDto?.ProductVariantSizes != null
                             ? vDto.ProductVariantSizes
                                 .Select(s => s.SizeId > 0 ? s.SizeId : s.Size?.SizeId ?? 0)
@@ -254,7 +298,7 @@ namespace Application.Features.Handlers.ProductHandler
                             ProductVariantId = 0,
                             ProductVariant = variant,
                             SizeId = sizeId,
-                            Size = null! // Only foreign key SizeId is set; do NOT attach detached Size master entity
+                            Size = null!
                         }).ToList();
 
                         vIndex++;
@@ -269,6 +313,33 @@ namespace Application.Features.Handlers.ProductHandler
                     {
                         await _unitOfWork.productRepository.InsertAsync(product);
                         await _unitOfWork.productRepository.SaveAsync(cancellationToken);
+
+                        // Record initial StockIn for any variants with initial inventory > 0
+                        if (product.ProductVariants != null && product.ProductVariants.Count > 0)
+                        {
+                            foreach (var variant in product.ProductVariants)
+                            {
+                                if (variant.Inventory > 0)
+                                {
+                                    var initialTx = new InventoryTransaction
+                                    {
+                                        TenantId = resolvedTenantId,
+                                        ProductVariantId = variant.ProductVariantId,
+                                        TransactionType = InventoryTransactionType.StockIn,
+                                        QuantityDelta = variant.Inventory,
+                                        ResultingStock = variant.Inventory,
+                                        UnitCostPrice = variant.CostPrice > 0 ? variant.CostPrice : product.CostPrice,
+                                        ReferenceNumber = $"INIT-{product.SKU}-{variant.ProductVariantId}",
+                                        Notes = "Initial stock-in upon product creation",
+                                        RecordedByUserId = null,
+                                        CreatedAt = DateTime.UtcNow
+                                    };
+                                    await _dbContext.InventoryTransactions.AddAsync(initialTx, cancellationToken);
+                                }
+                            }
+                            await _dbContext.SaveChangesAsync(cancellationToken);
+                        }
+
                         await transaction.CommitAsync(cancellationToken);
                     }
                     catch (Exception ex)

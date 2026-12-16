@@ -1,4 +1,4 @@
-namespace Application.Features.Coupons.DTOs
+﻿namespace Application.Features.Coupons.DTOs
 {
     public class ValidateCouponRequest
     {

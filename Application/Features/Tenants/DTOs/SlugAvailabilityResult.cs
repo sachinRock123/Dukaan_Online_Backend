@@ -1,4 +1,4 @@
-namespace Application.Features.Tenants.DTOs
+﻿namespace Application.Features.Tenants.DTOs
 {
     public class SlugAvailabilityResult
     {

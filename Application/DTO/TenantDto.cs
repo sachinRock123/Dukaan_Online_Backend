@@ -9,14 +9,35 @@ namespace Application.DTO
         public string Slug { get; set; } = string.Empty;
         public string StoreName { get; set; } = string.Empty;
         public string? CustomDomain { get; set; }
+        public bool IsCnameVerified { get; set; }
+        public string SslStatus { get; set; } = "PendingDnsVerification";
+        public DateTime? LastDnsCheckAt { get; set; }
+        public string? DnsVerificationDetails { get; set; }
+        public string ExpectedCnameTarget { get; set; } = "domains.dukaanonline.com";
         public int? OwnerCustomerId { get; set; }
         public TenantStatus Status { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? ActivatedAt { get; set; }
         public DateTime? SuspendedAt { get; set; }
         public string? SuspensionReason { get; set; }
+        public string? SuspensionNotes { get; set; }
+        public int? SuspendedByUserId { get; set; }
+        public IndustryType IndustryType { get; set; } = IndustryType.ClothingFashion;
+        public string? PrimaryDomain { get; set; }
         public int? SourceApplicationId { get; set; }
         public TenantSettingsDto? Settings { get; set; }
+    }
+
+    public class TenantHoldRequestDto
+    {
+        public bool PutOnHold { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public string? Notes { get; set; }
+    }
+
+    public class VerifyCustomDomainRequestDto
+    {
+        public string? CustomDomain { get; set; }
     }
 
     public class TenantSettingsDto
@@ -50,6 +71,11 @@ namespace Application.DTO
         public required string Slug { get; set; }
         public required string StoreName { get; set; }
         public string? CustomDomain { get; set; }
+        public bool IsCnameVerified { get; set; }
+        public string SslStatus { get; set; } = "PendingDnsVerification";
+        public DateTime? LastDnsCheckAt { get; set; }
+        public string? DnsVerificationDetails { get; set; }
+        public string ExpectedCnameTarget { get; set; } = "domains.dukaanonline.com";
         public int? OwnerCustomerId { get; set; }
         public string? PrimaryColor { get; set; }
         public string? AccentColor { get; set; }
@@ -58,6 +84,7 @@ namespace Application.DTO
 
     public class UpdateTenantSettingsDto
     {
+        public string? StoreName { get; set; }
         public string? LogoUrl { get; set; }
         public string? FaviconUrl { get; set; }
         public string? PrimaryColor { get; set; }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using InfraStructure.Context;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;

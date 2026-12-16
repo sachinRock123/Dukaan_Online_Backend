@@ -1,4 +1,4 @@
-using InfraStructure.Context;
+﻿using InfraStructure.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System;

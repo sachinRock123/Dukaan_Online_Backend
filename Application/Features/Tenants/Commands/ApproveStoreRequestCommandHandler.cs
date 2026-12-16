@@ -119,12 +119,18 @@ namespace Application.Features.Tenants.Commands
 
             if (tenant == null)
             {
+                var industryType = reviewDto?.AssignedIndustryType ?? ParseIndustryFromCategory(storeRequest.BusinessCategory);
+
                 tenant = new Tenant
                 {
                     Slug = slug,
                     StoreName = !string.IsNullOrWhiteSpace(storeRequest.StoreName)
                         ? storeRequest.StoreName
                         : (!string.IsNullOrWhiteSpace(storeRequest.BusinessName) ? storeRequest.BusinessName : "Storefront"),
+                    IndustryType = industryType,
+                    PrimaryDomain = !string.IsNullOrWhiteSpace(reviewDto?.Subdomain)
+                        ? reviewDto.Subdomain.Trim()
+                        : $"{slug}.dukaanonline.com",
                     CustomDomain = storeRequest.CustomDomain,
                     OwnerCustomerId = adminUser?.Id,
                     Status = hasAssignedAdmin ? TenantStatus.Active : TenantStatus.SetupPending,
@@ -136,22 +142,62 @@ namespace Application.Features.Tenants.Commands
                 await context.Tenants.AddAsync(tenant, cancellationToken);
                 await context.SaveChangesAsync(cancellationToken);
 
-                var settings = new TenantSettings
+                // Configure industry-tailored initial branding and operational settings
+                var settings = CreateIndustryTailoredSettings(
+                    tenant.TenantId,
+                    industryType,
+                    storeRequest.ContactEmail ?? "support@dukaanonline.com",
+                    storeRequest.ContactPhone ?? "");
+
+                var resolvedLogo = !string.IsNullOrWhiteSpace(reviewDto?.LogoUrl)
+                    ? reviewDto.LogoUrl.Trim()
+                    : (!string.IsNullOrWhiteSpace(storeRequest.LogoUrl) ? storeRequest.LogoUrl.Trim() : null);
+                if (!string.IsNullOrWhiteSpace(resolvedLogo))
                 {
-                    TenantId = tenant.TenantId,
-                    PrimaryColor = "#111827",
-                    AccentColor = "#1d4ed8",
-                    BackgroundColor = "#f8f9fb",
-                    Currency = "INR",
-                    FreeShippingThreshold = 500m,
-                    DefaultShippingFee = 50m,
-                    TaxPercentage = 18m,
-                    SupportEmail = storeRequest.ContactEmail,
-                    SupportPhone = storeRequest.ContactPhone
-                };
+                    settings.LogoUrl = resolvedLogo;
+                }
 
                 await context.TenantSettings.AddAsync(settings, cancellationToken);
                 tenant.Settings = settings;
+
+                // Seed starter categories matching the assigned industry template
+                var starterCategories = industryType switch
+                {
+                    IndustryType.KiranaGrocery => new[] { "Fresh Vegetables & Fruits", "Dairy & Milk", "Atta, Rice & Grains", "Cooking Oils & Ghee", "Snacks & Munchies", "Beverages & Juices" },
+                    IndustryType.FoodRestaurant => new[] { "Appetizers & Starters", "Main Course Specialties", "Breads & Rice Bowls", "Combos & Thalis", "Desserts & Sweets", "Beverages" },
+                    _ => new[] { "Men's Casual Wear", "Women's Western", "Ethnic & Traditional", "Footwear & Accessories", "Kids & Toddlers" }
+                };
+
+                foreach (var catName in starterCategories)
+                {
+                    await context.Category.AddAsync(new Category
+                    {
+                        TenantId = tenant.TenantId,
+                        Name = catName
+                    }, cancellationToken);
+                }
+
+                // If fashion categories were selected in the application, register them in StoreCategories
+                if (!string.IsNullOrWhiteSpace(storeRequest.SelectedSellingCategoriesJson))
+                {
+                    try
+                    {
+                        var selectedIds = System.Text.Json.JsonSerializer.Deserialize<List<int>>(storeRequest.SelectedSellingCategoriesJson);
+                        if (selectedIds != null)
+                        {
+                            foreach (var catId in selectedIds)
+                            {
+                                await context.StoreCategories.AddAsync(new StoreCategory
+                                {
+                                    TenantId = tenant.TenantId,
+                                    CategoryId = catId,
+                                    CreatedAt = DateTime.UtcNow
+                                }, cancellationToken);
+                            }
+                        }
+                    }
+                    catch { }
+                }
             }
             else
             {
@@ -218,6 +264,75 @@ namespace Application.Features.Tenants.Commands
                 Success = true,
                 Message = "Store request approved successfully.",
                 Content = TenantMapper.MapToStoreRequestDto(storeRequest)
+            };
+        }
+
+        private static IndustryType ParseIndustryFromCategory(string? category)
+        {
+            if (string.IsNullOrWhiteSpace(category)) return IndustryType.ClothingFashion;
+            var lower = category.ToLowerInvariant();
+            if (lower.Contains("kirana") || lower.Contains("grocery") || lower.Contains("supermarket") || lower.Contains("vegetable") || lower.Contains("fruit"))
+                return IndustryType.KiranaGrocery;
+            if (lower.Contains("food") || lower.Contains("restaurant") || lower.Contains("cafe") || lower.Contains("bakery") || lower.Contains("dining") || lower.Contains("sweet"))
+                return IndustryType.FoodRestaurant;
+            if (lower.Contains("electronic"))
+                return IndustryType.Electronics;
+            if (lower.Contains("pharmacy") || lower.Contains("chemist") || lower.Contains("medical"))
+                return IndustryType.Pharmacy;
+            if (lower.Contains("hardware") || lower.Contains("sanitary"))
+                return IndustryType.Hardware;
+            return IndustryType.ClothingFashion;
+        }
+
+        private static TenantSettings CreateIndustryTailoredSettings(int tenantId, IndustryType industryType, string supportEmail, string supportPhone)
+        {
+            return industryType switch
+            {
+                IndustryType.KiranaGrocery => new TenantSettings
+                {
+                    TenantId = tenantId,
+                    PrimaryColor = "#15803d",
+                    AccentColor = "#16a34a",
+                    BackgroundColor = "#f0fdf4",
+                    HeroTitle = "Fresh Groceries, Fruits & Daily Essentials",
+                    HeroSubtitle = "Locally sourced staples, farm fresh vegetables, and pantry essentials delivered to your door.",
+                    Currency = "INR",
+                    FreeShippingThreshold = 299m,
+                    DefaultShippingFee = 30m,
+                    TaxPercentage = 0m,
+                    SupportEmail = supportEmail,
+                    SupportPhone = supportPhone
+                },
+                IndustryType.FoodRestaurant => new TenantSettings
+                {
+                    TenantId = tenantId,
+                    PrimaryColor = "#ea580c",
+                    AccentColor = "#f97316",
+                    BackgroundColor = "#fff7ed",
+                    HeroTitle = "Delicious Hot Meals & Chef Specials Delivered",
+                    HeroSubtitle = "Freshly prepared delicacies, combos, and chef specials made to order.",
+                    Currency = "INR",
+                    FreeShippingThreshold = 399m,
+                    DefaultShippingFee = 40m,
+                    TaxPercentage = 5m,
+                    SupportEmail = supportEmail,
+                    SupportPhone = supportPhone
+                },
+                _ => new TenantSettings
+                {
+                    TenantId = tenantId,
+                    PrimaryColor = "#0f172a",
+                    AccentColor = "#4f46e5",
+                    BackgroundColor = "#f8fafc",
+                    HeroTitle = "Redefine Your Everyday Style & Fashion Trends",
+                    HeroSubtitle = "Curated contemporary apparel, premium fabrics, and timeless wardrobe essentials.",
+                    Currency = "INR",
+                    FreeShippingThreshold = 499m,
+                    DefaultShippingFee = 50m,
+                    TaxPercentage = 5m,
+                    SupportEmail = supportEmail,
+                    SupportPhone = supportPhone
+                }
             };
         }
     }

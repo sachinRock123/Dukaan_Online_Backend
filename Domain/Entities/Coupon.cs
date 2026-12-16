@@ -1,4 +1,4 @@
-using Domain.Common;
+﻿using Domain.Common;
 using System;
 using System.ComponentModel.DataAnnotations.Schema;
 

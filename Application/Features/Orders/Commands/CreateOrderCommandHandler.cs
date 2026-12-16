@@ -130,9 +130,22 @@ namespace Application.Features.Orders.Commands
                     }
 
                     // Concurrency-safe atomic database-level decrement
-                    var affectedRows = await dbContext.Database.ExecuteSqlInterpolatedAsync(
-                        $"UPDATE ProductVariants SET Inventory = Inventory - {item.Quantity} WHERE ProductVariantId = {targetVariant.ProductVariantId} AND Inventory >= {item.Quantity}",
-                        cancellationToken);
+                    int affectedRows = 0;
+                    if (dbContext.Database.IsRelational())
+                    {
+                        affectedRows = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                            $"UPDATE ProductVariants SET Inventory = Inventory - {item.Quantity} WHERE ProductVariantId = {targetVariant.ProductVariantId} AND Inventory >= {item.Quantity}",
+                            cancellationToken);
+                    }
+                    else
+                    {
+                        var trackedVariant = await dbContext.ProductVariants.FindAsync(new object[] { targetVariant.ProductVariantId }, cancellationToken);
+                        if (trackedVariant != null && trackedVariant.Inventory >= item.Quantity)
+                        {
+                            trackedVariant.Inventory -= item.Quantity;
+                            affectedRows = 1;
+                        }
+                    }
 
                     if (affectedRows == 0)
                     {
@@ -144,6 +157,24 @@ namespace Application.Features.Orders.Commands
                             Message = $"Insufficient stock for '{productName}'. Available: {targetVariant.Inventory}, Requested: {item.Quantity}."
                         };
                     }
+
+                    // Record immutable SaleStockOut transaction in ledger
+                    var itemTenantId = products.TryGetValue(item.ProductId, out var pObj) ? pObj.TenantId : 1;
+                    var newStock = targetVariant.Inventory - item.Quantity;
+                    var saleTx = new InventoryTransaction
+                    {
+                        TenantId = itemTenantId,
+                        ProductVariantId = targetVariant.ProductVariantId,
+                        TransactionType = InventoryTransactionType.SaleStockOut,
+                        QuantityDelta = -item.Quantity,
+                        ResultingStock = newStock >= 0 ? newStock : 0,
+                        UnitCostPrice = targetVariant.CostPrice > 0 ? targetVariant.CostPrice : (pObj?.CostPrice ?? 0),
+                        ReferenceNumber = !string.IsNullOrWhiteSpace(request.PaymentId) ? $"ORD-{request.PaymentId.Trim()}" : $"ORD-{DateTime.UtcNow.Ticks}",
+                        Notes = $"Order sale decrement (Qty: {item.Quantity})",
+                        RecordedByUserId = customerId,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    await dbContext.InventoryTransactions.AddAsync(saleTx, cancellationToken);
                 }
 
                 var primaryTenantId = products.Values.FirstOrDefault()?.TenantId ?? 0;

@@ -1,4 +1,4 @@
-using Application.Interfaces;
+﻿using Application.Interfaces;
 using Domain.Common;
 using Domain.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -49,7 +49,17 @@ namespace InfraStructure.Context
         public DbSet<Sleeve> Sleeves { get; set; }
         public DbSet<NeckType> NeckTypes { get; set; }
         public DbSet<FabricCare> FabricCares { get; set; }
+        public DbSet<Fabric> Fabrics { get; set; }
+        public DbSet<Color> Colors { get; set; }
         public DbSet<EmailOtp> EmailOtps { get; set; }
+        public DbSet<InventoryTransaction> InventoryTransactions { get; set; }
+        public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
+        public DbSet<TenantSubscription> TenantSubscriptions { get; set; }
+        public DbSet<PlatformInvoice> PlatformInvoices { get; set; }
+        public DbSet<PlatformInvoiceItem> PlatformInvoiceItems { get; set; }
+        public DbSet<DemoBooking> DemoBookings { get; set; }
+        public DbSet<FashionCategory> FashionCategories { get; set; }
+        public DbSet<StoreCategory> StoreCategories { get; set; }
 
         public override int SaveChanges()
         {
@@ -149,6 +159,46 @@ namespace InfraStructure.Context
 
             modelBuilder.Entity<ReturnRequest>()
                 .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<DemoBooking>().HasKey(d => d.BookingId);
+            modelBuilder.Entity<PlatformInvoice>().HasKey(p => p.InvoiceId);
+            modelBuilder.Entity<PlatformInvoiceItem>().HasKey(p => p.InvoiceItemId);
+            modelBuilder.Entity<SubscriptionPlan>().HasKey(s => s.PlanId);
+            modelBuilder.Entity<TenantSubscription>().HasKey(t => t.SubscriptionId);
+            modelBuilder.Entity<InventoryTransaction>().HasKey(i => i.TransactionId);
+
+            modelBuilder.Entity<InventoryTransaction>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<PlatformInvoice>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<TenantSubscription>()
+                .HasQueryFilter(e => IsSuperAdmin || e.TenantId == CurrentTenantId);
+
+            modelBuilder.Entity<FashionCategory>()
+                .HasKey(c => c.CategoryId);
+
+            modelBuilder.Entity<FashionCategory>()
+                .HasOne(c => c.ParentCategory)
+                .WithMany(p => p.Subcategories)
+                .HasForeignKey(c => c.ParentCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<StoreCategory>()
+                .HasKey(sc => sc.StoreCategoryId);
+
+            modelBuilder.Entity<StoreCategory>()
+                .HasOne(sc => sc.Tenant)
+                .WithMany()
+                .HasForeignKey(sc => sc.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<StoreCategory>()
+                .HasOne(sc => sc.Category)
+                .WithMany(c => c.StoreCategories)
+                .HasForeignKey(sc => sc.CategoryId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
 
         private static void SeedInitialData(ModelBuilder modelBuilder)
@@ -158,7 +208,8 @@ namespace InfraStructure.Context
             {
                 TenantId = 1,
                 Slug = "default",
-                StoreName = "Style Thread",
+                StoreName = "DukaanOnline",
+                IndustryType = IndustryType.ClothingFashion,
                 Status = TenantStatus.Active,
                 CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
             });

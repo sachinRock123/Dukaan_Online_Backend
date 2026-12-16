@@ -481,33 +481,73 @@ namespace WebApi.Controllers
         }
 
         /// <summary>
-        /// Retrieves tenant audit log history for Super Administrator.
+        /// Retrieves tenant audit log history with search, action filtering, date ranges, and pagination (Super Administrator only).
         /// </summary>
         [HttpGet("audit-logs")]
         [Authorize(Roles = "SuperAdministrator")]
-        [ProducesResponseType(typeof(IEnumerable<TenantAuditLogDto>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetAllAuditLogs(CancellationToken cancellationToken)
+        [ProducesResponseType(typeof(PagedAuditLogsResultDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAllAuditLogs(
+            [FromQuery] string? search,
+            [FromQuery] string? action,
+            [FromQuery] int? tenantId,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 50,
+            CancellationToken cancellationToken = default)
         {
             var result = await mediator.Send(new GetTenantAuditLogsQuery(
-                null,
+                tenantId,
                 GetCurrentUserId(),
-                User.IsInRole("SuperAdministrator")), cancellationToken);
+                User.IsInRole("SuperAdministrator"),
+                search,
+                action,
+                startDate,
+                endDate,
+                page,
+                pageSize), cancellationToken);
 
             return Ok(result.Content);
         }
 
         /// <summary>
-        /// Retrieves audit logs for a specific tenant.
+        /// Retrieves all distinct audit action types for filter selectors.
+        /// </summary>
+        [HttpGet("audit-logs/actions")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,StoreAdmin")]
+        [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetAuditLogActions(CancellationToken cancellationToken)
+        {
+            var result = await mediator.Send(new GetAuditLogActionsQuery(), cancellationToken);
+            return Ok(result.Content);
+        }
+
+        /// <summary>
+        /// Retrieves audit logs for a specific tenant with search, filtering, and pagination.
         /// </summary>
         [HttpGet("{tenantId:int}/audit-logs")]
         [Authorize(Roles = "SuperAdministrator,Administrator,StoreAdmin")]
-        [ProducesResponseType(typeof(IEnumerable<TenantAuditLogDto>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetTenantAuditLogs(int tenantId, CancellationToken cancellationToken)
+        [ProducesResponseType(typeof(PagedAuditLogsResultDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetTenantAuditLogs(
+            int tenantId,
+            [FromQuery] string? search,
+            [FromQuery] string? action,
+            [FromQuery] DateTime? startDate,
+            [FromQuery] DateTime? endDate,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 50,
+            CancellationToken cancellationToken = default)
         {
             var result = await mediator.Send(new GetTenantAuditLogsQuery(
                 tenantId,
                 GetCurrentUserId(),
-                User.IsInRole("SuperAdministrator")), cancellationToken);
+                User.IsInRole("SuperAdministrator"),
+                search,
+                action,
+                startDate,
+                endDate,
+                page,
+                pageSize), cancellationToken);
 
             if (!result.Success)
             {
@@ -516,6 +556,56 @@ namespace WebApi.Controllers
                     return Forbid();
                 }
 
+                return BadRequest(new { message = result.Message });
+            }
+
+            return Ok(result.Content);
+        }
+
+        /// <summary>
+        /// Verifies CNAME and SSL status for a tenant custom domain.
+        /// </summary>
+        [HttpPost("{tenantId:int}/verify-domain")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,StoreAdmin")]
+        [ProducesResponseType(typeof(TenantDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> VerifyCustomDomain(
+            int tenantId,
+            [FromBody] VerifyCustomDomainRequestDto? request,
+            CancellationToken cancellationToken)
+        {
+            var userId = GetCurrentUserId();
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+            var result = await mediator.Send(new VerifyCustomDomainCnameCommand(
+                tenantId,
+                request?.CustomDomain,
+                userId,
+                ip), cancellationToken);
+
+            if (!result.Success)
+            {
+                return BadRequest(new { message = result.Message, content = result.Content });
+            }
+
+            return Ok(result.Content);
+        }
+
+        /// <summary>
+        /// Places an active store ON HOLD or reactivates it (Super Administrator only).
+        /// When a store is on hold, public storefront and checkout return HTTP 503,
+        /// but the seller can still log in to view invoices, billing, and hold notices.
+        /// </summary>
+        [HttpPost("{tenantId:int}/hold")]
+        [Authorize(Roles = "SuperAdministrator")]
+        [ProducesResponseType(typeof(TenantDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> SetTenantHoldStatus(int tenantId, [FromBody] TenantHoldRequestDto request, CancellationToken cancellationToken)
+        {
+            var adminUserId = GetCurrentUserId();
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+            var result = await mediator.Send(new SetTenantHoldStatusCommand(tenantId, request, adminUserId, ip), cancellationToken);
+            if (!result.Success)
+            {
                 return BadRequest(new { message = result.Message });
             }
 
@@ -537,7 +627,7 @@ namespace WebApi.Controllers
                    ?? User.FindFirst("email")?.Value
                    ?? User.FindFirst(ClaimTypes.Name)?.Value
                    ?? User.FindFirst("sub")?.Value
-                   ?? "unknown@stylethread.com";
+                   ?? "unknown@dukaanonline.com";
         }
     }
 }

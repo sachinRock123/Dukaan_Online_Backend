@@ -65,11 +65,23 @@ namespace Application.DTO
         public int AuditLogId { get; set; }
         public int TenantId { get; set; }
         public string TenantSlug { get; set; } = string.Empty;
+        public string StoreName { get; set; } = string.Empty;
         public int ActorUserId { get; set; }
         public string ActorEmail { get; set; } = string.Empty;
         public string Action { get; set; } = string.Empty;
         public string? Details { get; set; }
         public string? IpAddress { get; set; }
+        public string? PreviousStateJson { get; set; }
+        public string? NewStateJson { get; set; }
         public DateTime CreatedAt { get; set; }
+    }
+
+    public class PagedAuditLogsResultDto
+    {
+        public List<TenantAuditLogDto> Items { get; set; } = new();
+        public int TotalCount { get; set; }
+        public int Page { get; set; }
+        public int PageSize { get; set; }
+        public int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)TotalCount / PageSize) : 0;
     }
 }

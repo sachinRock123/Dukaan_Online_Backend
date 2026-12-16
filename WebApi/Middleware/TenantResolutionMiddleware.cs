@@ -28,8 +28,28 @@ namespace WebApi.Middleware
             string? tenantSlug = null;
             int? tenantId = null;
 
-            // 0. Check Route path: /api/store/{storeSlug}/... or /store/{storeSlug}/... or /api/Tenant/{tenantId}/...
             var path = context.Request.Path.Value ?? string.Empty;
+
+            // Identify platform-level or administrative requests that operate above individual tenants
+            bool isPlatformOrSuperAdminRequest =
+                path.StartsWith("/api/admin/auth/super-admin", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/admin/auth/store-admin-login", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/PlatformSeed", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/platform", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/demo-bookings", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/Webhooks", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/Tenant/requests", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/Tenant/request-store", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/api/Tenant/apply", StringComparison.OrdinalIgnoreCase) ||
+                path.Equals("/api/Tenant", StringComparison.OrdinalIgnoreCase) ||
+                (context.User.Identity?.IsAuthenticated == true && (context.User.IsInRole("SuperAdministrator") || context.User.HasClaim("is_super_admin", "true")));
+
+            if (isPlatformOrSuperAdminRequest)
+            {
+                tenantContext.SetSuperAdminMode(true);
+            }
+
+            // 0. Check Route path: /api/store/{storeSlug}/... or /store/{storeSlug}/... or /api/Tenant/{tenantId}/...
             if (path.StartsWith("/api/store/", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("/store/", StringComparison.OrdinalIgnoreCase))
             {
@@ -52,7 +72,6 @@ namespace WebApi.Middleware
                 var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
                 if (segments.Length >= 2)
                 {
-                    // segments: ["api", "Tenant", "{idOrSlug}", ...]
                     var candidate = segments[1].Equals("Tenant", StringComparison.OrdinalIgnoreCase) && segments.Length > 2 
                         ? segments[2] 
                         : segments[1];
@@ -149,6 +168,16 @@ namespace WebApi.Middleware
                         .Include(t => t.Settings)
                         .FirstOrDefaultAsync(t => t.Slug.ToLower() == tenantSlug);
 
+                    // If "dukaanonline" or "platform" was passed as tenant slug, map to the default platform tenant
+                    if (resolvedTenant == null && (tenantSlug == "dukaanonline" || tenantSlug == "platform"))
+                    {
+                        resolvedTenant = await dbContext.Tenants
+                            .AsNoTracking()
+                            .IgnoreQueryFilters()
+                            .Include(t => t.Settings)
+                            .FirstOrDefaultAsync(t => t.Slug.ToLower() == "default" || t.TenantId == 1);
+                    }
+
                     if (resolvedTenant != null)
                     {
                         CacheTenant(resolvedTenant);
@@ -190,7 +219,25 @@ namespace WebApi.Middleware
                 }
             }
 
-            // 4. Fallback to default tenant (TenantId = 1 or slug = "default")
+            // 4. Safe Fallback handling: If an explicit store was requested by external host or route and not found, return 404
+            bool isExplicitStoreTargeted = tenantId.HasValue ||
+                                           (!string.IsNullOrWhiteSpace(tenantSlug) && tenantSlug != "dukaanonline" && tenantSlug != "platform" && tenantSlug != "default") ||
+                                           (!host.Equals("localhost") && !host.Equals("127.0.0.1") && !host.Equals("::1"));
+
+            if (resolvedTenant == null && isExplicitStoreTargeted && !isPlatformOrSuperAdminRequest)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                context.Response.ContentType = "application/json";
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    success = false,
+                    code = "STORE_NOT_FOUND",
+                    message = "The requested online store could not be found."
+                });
+                return;
+            }
+
+            // Fallback to default tenant only when on root/localhost development without explicit tenant
             if (resolvedTenant == null)
             {
                 const string defaultCacheKey = "tenant:default";
@@ -216,19 +263,48 @@ namespace WebApi.Middleware
                 tenantContext.SetTenant(resolvedTenant);
             }
 
-            // 5. Cross-Tenant IDOR and Token Validation Guard
-            if (context.User.Identity?.IsAuthenticated == true && resolvedTenant != null)
+            // 5. Store Hold / Suspension Enforcement
+            if (resolvedTenant != null && (resolvedTenant.Status == TenantStatus.OnHold || resolvedTenant.Status == TenantStatus.Suspended))
             {
-                var isSuperAdmin = context.User.IsInRole("SuperAdministrator");
-                if (isSuperAdmin)
+                var isSuperAdmin = (context.User.Identity?.IsAuthenticated == true && (context.User.IsInRole("SuperAdministrator") || context.User.HasClaim("is_super_admin", "true"))) || isPlatformOrSuperAdminRequest;
+                if (!isSuperAdmin)
                 {
-                    if (context.Request.Headers.TryGetValue("X-Bypass-Tenant", out var bypass) &&
-                        string.Equals(bypass, "true", StringComparison.OrdinalIgnoreCase))
+                    bool isOwnerBillingOrAuthOperation = 
+                        path.StartsWith("/api/Customer/login", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/api/Customer/register", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/api/Customer/refresh-token", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/api/Customer/logout", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/api/auth", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/api/billing", StringComparison.OrdinalIgnoreCase) ||
+                        path.Contains("/invoices", StringComparison.OrdinalIgnoreCase) ||
+                        (path.StartsWith("/api/Tenant", StringComparison.OrdinalIgnoreCase) && context.Request.Method == "GET");
+
+                    if (!isOwnerBillingOrAuthOperation)
                     {
-                        tenantContext.SetSuperAdminMode(true);
+                        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                        context.Response.ContentType = "application/json";
+                        await context.Response.WriteAsJsonAsync(new
+                        {
+                            success = false,
+                            status = resolvedTenant.Status.ToString(),
+                            code = "STORE_ON_HOLD",
+                            message = "This store is temporarily on hold. Please contact store management or try again later.",
+                            reason = resolvedTenant.SuspensionReason
+                        });
+                        return;
                     }
                 }
-                else
+            }
+
+            // 6. Cross-Tenant IDOR and Token Validation Guard
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                var isSuperAdmin = context.User.IsInRole("SuperAdministrator") || context.User.HasClaim("is_super_admin", "true");
+                if (isSuperAdmin)
+                {
+                    tenantContext.SetSuperAdminMode(true);
+                }
+                else if (resolvedTenant != null)
                 {
                     var tokenSlug = context.User.FindFirst("tenant_slug")?.Value;
                     var tokenTenantIdStr = context.User.FindFirst("tenant_id")?.Value;
