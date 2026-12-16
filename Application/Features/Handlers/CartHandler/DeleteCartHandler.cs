@@ -38,6 +38,17 @@ namespace Application.Features.Handlers.CartHandler
                     };
                 }
 
+                if (request.CustomerId.HasValue && request.CustomerId.Value > 0 && cartItem.CustomerId != request.CustomerId.Value)
+                {
+                    return new GenericResponse<string>
+                    {
+                        Content = null,
+                        Error = "Unauthorized",
+                        Message = "You are not authorized to delete this cart item.",
+                        Success = false
+                    };
+                }
+
                 await _unitOfWork.cartRepository.DeleteAsync(request.CartId, cancellationToken);
                 await _unitOfWork.cartRepository.SaveAsync(cancellationToken);
 

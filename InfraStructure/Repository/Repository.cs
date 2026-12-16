@@ -1,5 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Application.Interfaces.IRepository;
@@ -25,7 +28,22 @@ namespace InfraStructure.Repository
 
         public async Task<T> GetByIdAsync(object id, CancellationToken cancellationToken)
         {
-            return await _table.FindAsync(id, cancellationToken);
+            // Enforce EF Core global query filters by using IQueryable FirstOrDefaultAsync
+            var keyProperty = _context.Model.FindEntityType(typeof(T))?.FindPrimaryKey()?.Properties.FirstOrDefault();
+            if (keyProperty != null && keyProperty.PropertyInfo != null)
+            {
+                var parameter = Expression.Parameter(typeof(T), "e");
+                var propertyAccess = Expression.Property(parameter, keyProperty.PropertyInfo);
+                var convertedId = Convert.ChangeType(id, keyProperty.ClrType);
+                var constant = Expression.Constant(convertedId, keyProperty.ClrType);
+                var equals = Expression.Equal(propertyAccess, constant);
+                var lambda = Expression.Lambda<Func<T, bool>>(equals, parameter);
+
+                var result = await _table.FirstOrDefaultAsync(lambda, cancellationToken);
+                return result!;
+            }
+
+            return (await _table.FindAsync(new object[] { id }, cancellationToken))!;
         }
 
         public async Task InsertAsync(T obj)

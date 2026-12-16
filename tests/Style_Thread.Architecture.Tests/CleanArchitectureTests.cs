@@ -59,6 +59,19 @@ namespace Style_Thread.Architecture.Tests
         }
 
         [Fact]
+        public void Controllers_Should_Not_Directly_Reference_IApplicationDbContext()
+        {
+            var result = Types.InAssembly(WebApiAssembly)
+                .That()
+                .Inherit(typeof(Microsoft.AspNetCore.Mvc.ControllerBase))
+                .ShouldNot()
+                .HaveDependencyOn("Application.Interfaces.IApplicationDbcontext")
+                .GetResult();
+
+            result.IsSuccessful.Should().BeTrue("API controllers must be thin dispatchers and not inject IApplicationDbcontext directly.");
+        }
+
+        [Fact]
         public void Handlers_In_Application_Should_Have_Name_Ending_With_Handler()
         {
             var result = Types.InAssembly(ApplicationAssembly)

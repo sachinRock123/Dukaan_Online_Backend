@@ -662,11 +662,6 @@ namespace InfraStructure.Repository
                     claims.Add(new Claim(ClaimTypes.Role, "Administrator"));
                     claims.Add(new Claim("role", "Administrator"));
                 }
-                if (!claims.Any(c => c.Type == ClaimTypes.Role && c.Value == "Seller"))
-                {
-                    claims.Add(new Claim(ClaimTypes.Role, "Seller"));
-                    claims.Add(new Claim("role", "Seller"));
-                }
             }
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));

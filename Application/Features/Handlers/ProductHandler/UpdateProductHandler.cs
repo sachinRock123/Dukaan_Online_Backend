@@ -1,6 +1,7 @@
 using Application.Common.Interfaces;
 using Application.DTO;
 using Application.Features.Products.Commands;
+using Application.Interfaces;
 using Application.Interfaces.IRepository;
 using AutoMapper;
 using Domain.Entities;
@@ -14,17 +15,46 @@ using static Application.DTO.Auth;
 
 namespace Application.Features.Handlers.ProductHandler
 {
-    public class UpdateProductHandler(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService) 
+    public class UpdateProductHandler(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        IImageStorageService imageStorageService,
+        ITenantContext? tenantContext = null) 
         : IRequestHandler<UpdateProductCommand, GenericResponse<string>>
     {
         private readonly IUnitOfWork _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         private readonly IMapper _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         private readonly IImageStorageService _imageStorageService = imageStorageService ?? throw new ArgumentNullException(nameof(imageStorageService));
+        private readonly ITenantContext? _tenantContext = tenantContext;
 
         public async Task<GenericResponse<string>> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
         {
             if (request?.Product == null) 
                 throw new ArgumentNullException(nameof(request.Product), "Product data cannot be null.");
+
+            // 1. Verify existence and tenant ownership before applying any modifications
+            var existingProduct = await _unitOfWork.productRepository.GetByIdAsync(request.Product.ProductId, cancellationToken);
+            if (existingProduct == null)
+            {
+                return new GenericResponse<string>
+                {
+                    Message = $"Product #{request.Product.ProductId} not found or you do not have permission to modify it.",
+                    Success = false,
+                    Error = "Not Found or Forbidden"
+                };
+            }
+
+            if (_tenantContext?.CurrentTenantId.HasValue == true &&
+                !(_tenantContext.IsSuperAdminRequest) &&
+                existingProduct.TenantId != _tenantContext.CurrentTenantId.Value)
+            {
+                return new GenericResponse<string>
+                {
+                    Message = "Forbidden: You do not have permission to modify products belonging to another store.",
+                    Success = false,
+                    Error = "Forbidden"
+                };
+            }
 
             if (request.Product.ProductVariants != null)
             {
@@ -67,6 +97,9 @@ namespace Application.Features.Handlers.ProductHandler
 
             var product = _mapper.Map<Product>(request.Product) 
                 ?? throw new InvalidOperationException("Mapping to Product entity failed.");
+
+            // Guarantee tenant ID cannot be modified or hijacked
+            product.TenantId = existingProduct.TenantId;
 
             await _unitOfWork.productVariantRepository.UpdateProductVariantAsync(product.ProductVariants, cancellationToken);
             await _unitOfWork.productVariantSize.UpdateProductVariantSizeAsync(

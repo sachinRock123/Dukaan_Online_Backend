@@ -39,7 +39,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> CreateCoupon([FromBody] CreateCouponRequest request, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(request?.Code))
@@ -62,7 +62,7 @@ namespace WebApi.Controllers
         }
 
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> DeactivateCoupon(int id, CancellationToken cancellationToken)
         {
             var result = await mediator.Send(new DeactivateCouponCommand(id), cancellationToken);

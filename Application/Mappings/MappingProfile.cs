@@ -41,11 +41,11 @@ namespace Application.Mappings
             // Map ProductVariantDto to ProductVariant
             CreateMap<ProductVariantDto, ProductVariant>().ReverseMap();
 
-            // Map ProductVariantSizeDto to ProductVariantSize (only for return)
+            // Map ProductVariantSizeDto to ProductVariantSize (foreign keys only; never instantiate new detached Size master records)
             CreateMap<ProductVariantSizeDto, ProductVariantSize>()
                 .ForMember(dest => dest.SizeId, opt => opt.MapFrom(src => src.SizeId))
                 .ForMember(dest => dest.ProductVariantId, opt => opt.MapFrom(src => src.ProductVariantId))
-                .ReverseMap();
+                .ForMember(dest => dest.Size, opt => opt.Ignore());
 
             // Map ProductVariant to ProductVariantDto and include the ProductVariantSizeDto with SizeDto
             CreateMap<ProductVariant, ProductVariantDto>()

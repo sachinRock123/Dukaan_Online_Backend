@@ -18,7 +18,7 @@ namespace WebApi.Controllers
     public class AnalyticsController(IMediator mediator) : ControllerBase
     {
         [HttpGet("platform")]
-        [Authorize(Roles = "SuperAdministrator,Administrator")]
+        [Authorize(Roles = "SuperAdministrator")]
         public async Task<IActionResult> GetPlatformAnalytics(CancellationToken cancellationToken)
         {
             var response = await mediator.Send(new GetPlatformAnalyticsQuery(), cancellationToken);
@@ -26,7 +26,7 @@ namespace WebApi.Controllers
         }
 
         [HttpGet("seller")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> GetSellerAnalytics(CancellationToken cancellationToken)
         {
             var response = await mediator.Send(new GetSellerAnalyticsQuery(), cancellationToken);
@@ -34,7 +34,7 @@ namespace WebApi.Controllers
         }
 
         [HttpGet("low-stock")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> GetLowStockItems(CancellationToken cancellationToken)
         {
             var response = await mediator.Send(new GetLowStockItemsQuery(), cancellationToken);
@@ -42,7 +42,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPost("stock-alerts/trigger")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> TriggerStockAlertEmail(CancellationToken cancellationToken)
         {
             var userEmail = User.FindFirstValue(ClaimTypes.Email);
@@ -57,7 +57,7 @@ namespace WebApi.Controllers
         }
 
         [HttpGet("background-jobs/status")]
-        [Authorize(Roles = "SuperAdministrator,Administrator")]
+        [Authorize(Roles = "SuperAdministrator")]
         public async Task<IActionResult> GetBackgroundJobsStatus(CancellationToken cancellationToken)
         {
             var status = await mediator.Send(new GetBackgroundJobsStatusQuery(), cancellationToken);
@@ -65,7 +65,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPost("background-jobs/run-now")]
-        [Authorize(Roles = "SuperAdministrator,Administrator")]
+        [Authorize(Roles = "SuperAdministrator")]
         public async Task<IActionResult> RunBackgroundJobsNow(CancellationToken cancellationToken)
         {
             var result = await mediator.Send(new RunBackgroundJobsNowCommand(), cancellationToken);

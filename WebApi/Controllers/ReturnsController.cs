@@ -68,7 +68,7 @@ namespace WebApi.Controllers
                 return Unauthorized(CreateResponse<string>(false, "Session invalid."));
             }
 
-            var isStaff = User.IsInRole("SuperAdministrator") || User.IsInRole("Administrator") || User.IsInRole("Seller");
+            var isStaff = User.IsInRole("SuperAdministrator") || User.IsInRole("Administrator") || User.IsInRole("Seller") || User.IsInRole("StoreAdmin");
             var result = await mediator.Send(new GetReturnForOrderQuery(orderId, customerId.Value, isStaff), cancellationToken);
 
             if (!result.Success && result.Message != null && result.Message.Contains("Forbidden", System.StringComparison.OrdinalIgnoreCase))
@@ -80,7 +80,7 @@ namespace WebApi.Controllers
         }
 
         [HttpGet("seller")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> GetSellerReturns(
             [FromQuery] string? status,
             [FromQuery] string? search,
@@ -91,7 +91,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPut("{id:int}/approve")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> ApproveReturn(
             int id,
             [FromBody] ReviewReturnRequestDto request,
@@ -112,7 +112,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPut("{id:int}/reject")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> RejectReturn(
             int id,
             [FromBody] ReviewReturnRequestDto request,
@@ -133,7 +133,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPut("{id:int}/receive-and-refund")]
-        [Authorize(Roles = "SuperAdministrator,Administrator,Seller")]
+        [Authorize(Roles = "SuperAdministrator,Administrator,Seller,StoreAdmin")]
         public async Task<IActionResult> ReceiveAndRefund(
             int id,
             [FromBody] ReceiveAndRefundRequestDto request,

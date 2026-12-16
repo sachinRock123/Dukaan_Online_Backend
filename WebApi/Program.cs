@@ -88,6 +88,8 @@ namespace WebApi
                         "https://localhost:5175",
                         "http://localhost:5176",
                         "https://localhost:5176",
+                        "http://localhost:4173",
+                        "https://localhost:4173",
                         "http://localhost:3000"
                     )
                     .AllowAnyMethod()
